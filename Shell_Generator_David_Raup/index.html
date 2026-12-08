@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #0c0c0e;
+    color: #e6e6e8;
+    font-family: system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+  .layout {
+    display: flex;
+    width: 100%;
+    height: 100%;
+  }
+  .sidebar {
+    width: 310px;
+    min-width: 280px;
+    height: 100%;
+    background: #141417;
+    border-right: 1px solid #2b2b30;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .control-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #d0d0d4;
+  }
+  input[type="number"] {
+    width: 68px;
+    background: #0c0c0e;
+    color: #f4f4f6;
+    border: 1px solid #3c3c42;
+    border-radius: 3px;
+    padding: 2px 5px;
+    font-size: 11px;
+    text-align: right;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #d8d8dc;
+    cursor: pointer;
+    margin: 0;
+  }
+  .tex-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid #27272c;
+  }
+  .tex-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: #d0d0d4;
+  }
+  input[type="text"] {
+    width: 100%;
+    background: #0c0c0e;
+    color: #f0f0f2;
+    border: 1px solid #3c3c42;
+    border-radius: 3px;
+    padding: 5px 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+  }
+  input[type="text"].err {
+    border-color: #a8a8b0;
+    background: #1d1d21;
+  }
+  .tex-vars {
+    font-size: 10px;
+    color: #909098;
+    line-height: 1.35;
+  }
+  .tex-status {
+    font-size: 10px;
+    color: #b8b8c0;
+    min-height: 13px;
+  }
+  .actions {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #27272c;
+  }
+  button {
+    background: #25252a;
+    color: #f2f2f4;
+    border: 1px solid #46464e;
+    border-radius: 3px;
+    padding: 7px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #33333b;
+  }
+  .hint {
+    font-size: 11px;
+    color: #888890;
+    line-height: 1.35;
+  }
+  .viewport {
+    flex: 1;
+    height: 100%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0c0c0e;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  canvas:active {
+    cursor: grabbing;
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="control-row">
+      <div class="control-header">
+        <label for="w">W (Expansion)</label>
+        <input type="number" id="w_num" min="1.05" max="10" step="0.05" value="2.2">
+      </div>
+      <input type="range" id="w" min="1.05" max="10" step="0.05" value="2.2">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="d">D (Axis Distance)</label>
+        <input type="number" id="d_num" min="0.0" max="0.9" step="0.01" value="0.3">
+      </div>
+      <input type="range" id="d" min="0.0" max="0.9" step="0.01" value="0.3">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="t">T (Translation)</label>
+        <input type="number" id="t_num" min="0.0" max="8.0" step="0.05" value="1.5">
+      </div>
+      <input type="range" id="t" min="0.0" max="8.0" step="0.05" value="1.5">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="turns">Turns</label>
+        <input type="number" id="turns_num" min="1.0" max="8.0" step="0.1" value="4.0">
+      </div>
+      <input type="range" id="turns" min="1.0" max="8.0" step="0.1" value="4.0">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="ribs">Ribs</label>
+        <input type="number" id="ribs_num" min="0.0" max="0.3" step="0.01" value="0.05">
+      </div>
+      <input type="range" id="ribs" min="0.0" max="0.3" step="0.01" value="0.05">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="rfreq">Rib Freq</label>
+        <input type="number" id="rfreq_num" min="1" max="40" step="1" value="16">
+      </div>
+      <input type="range" id="rfreq" min="1" max="40" step="1" value="16">
+    </div>
+
+    <div class="tex-box">
+      <div class="tex-header">
+        <label for="texExpr">Texture Math (0..1)</label>
+        <button id="resetTex" type="button" style="padding:2px 7px;font-size:11px;">Reset</button>
+      </div>
+      <input type="text" id="texExpr" spellcheck="false" value="0.5 + 0.5 * sin(log(max(growth, 0.0001)) * 14.0 + 1.4 * cos(phi * 2.0)) * cos(theta * 1.5 - phi)">
+      <div class="tex-vars">Vars: u, v, theta, phi, growth, x, y, z</div>
+      <div class="tex-status" id="texStatus">GLSL + CPU synced</div>
+    </div>
+
+    <div class="actions">
+      <button id="exportGlb" type="button">Export GLB</button>
+      <div class="hint">Drag: Rotate &nbsp;|&nbsp; Shift + Drag: Pan &nbsp;|&nbsp; Scroll: Zoom</div>
+    </div>
+  </aside>
+
+  <main class="viewport">
+    <canvas id="c"></canvas>
+  </main>
+</div>
+
+<script id="vs" type="x-shader/x-vertex">
+  attribute vec2 a_uv;
+
+  uniform mat4 u_mvp;
+  uniform float u_W;
+  uniform float u_D;
+  uniform float u_T;
+  uniform float u_turns;
+  uniform float u_ribs;
+  uniform float u_rfreq;
+
+  varying vec3 v_normal;
+  varying vec3 v_pos;
+  varying float v_u;
+  varying float v_v;
+  varying float v_theta;
+  varying float v_phi;
+  varying float v_growth;
+
+  const float PI = 3.14159265359;
+
+  vec3 evalShell(float u, float phi) {
+    float theta = u * u_turns * 2.0 * PI;
+    float expFactor = pow(u_W, theta / (2.0 * PI));
+
+    float ribMod = 1.0 + u_ribs * sin(theta * u_rfreq);
+    float r0 = (1.0 - u_D) * ribMod;
+    float rc = 1.0;
+
+    float r = (rc + r0 * cos(phi)) * expFactor;
+    float y = -(u_T * rc + r0 * sin(phi)) * expFactor;
+
+    float x = r * cos(theta);
+    float z = r * sin(theta);
+
+    return vec3(x, y, z);
+  }
+
+  void main() {
+    float u = a_uv.x;
+    float v = a_uv.y / (2.0 * PI);
+    float phi = a_uv.y;
+    float theta = u * u_turns * 2.0 * PI;
+
+    vec3 pos = evalShell(u, phi);
+
+    float eps = 0.001;
+    vec3 dPdu = evalShell(u + eps, phi) - pos;
+    vec3 dPdv = evalShell(u, phi + eps) - pos;
+
+    v_normal = normalize(cross(dPdu, dPdv));
+    v_pos = pos;
+    v_u = u;
+    v_v = v;
+    v_theta = theta;
+    v_phi = phi;
+    v_growth = pow(u_W, theta / (2.0 * PI));
+
+    gl_Position = u_mvp * vec4(pos, 1.0);
+  }
+</script>
+
+<script id="fsTemplate" type="x-shader/x-fragment">
+  precision mediump float;
+
+  varying vec3 v_normal;
+  varying vec3 v_pos;
+  varying float v_u;
+  varying float v_v;
+  varying float v_theta;
+  varying float v_phi;
+  varying float v_growth;
+
+  float evalTex(float u, float v, float theta, float phi, float growth, float x, float y, float z) {
+    return clamp(__TEX_EXPR__, 0.0, 1.0);
+  }
+
+  vec3 shellColor(float tVal, float theta) {
+    vec3 creamBase = vec3(0.95, 0.90, 0.81);
+    vec3 umberStripe = vec3(0.58, 0.28, 0.17);
+    vec3 deepBand = vec3(0.32, 0.16, 0.12);
+
+    vec3 base = mix(creamBase, umberStripe, tVal);
+    base = mix(base, deepBand, pow(tVal, 3.0) * 0.25);
+    return base;
+  }
+
+  void main() {
+    vec3 N = normalize(v_normal);
+    if (!gl_FrontFacing) N = -N;
+
+    vec3 L = normalize(vec3(0.6, 0.8, 0.5));
+    vec3 V = normalize(-v_pos);
+    vec3 H = normalize(L + V);
+
+    float tVal = evalTex(v_u, v_v, v_theta, v_phi, v_growth, v_pos.x, v_pos.y, v_pos.z);
+    vec3 albedo = shellColor(tVal, v_theta);
+
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+    vec3 nacreTint = mix(vec3(0.85, 0.94, 0.96), vec3(0.98, 0.86, 0.92), 0.5 + 0.5 * sin(v_theta * 2.0));
+    albedo = mix(albedo, nacreTint, fresnel * 0.22);
+
+    float diff = max(dot(N, L), 0.0);
+    float amb = 0.26;
+    float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.35;
+
+    vec3 color = albedo * (amb + diff) + vec3(spec);
+    gl_FragColor = vec4(color, 1.0);
+  }
+</script>
+
+<script>
+(function() {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl');
+  if (!gl) return;
+
+  const extUint = gl.getExtension('OES_element_index_uint');
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(s);
+      gl.deleteShader(s);
+      throw new Error(info || 'Shader compile error');
+    }
+    return s;
+  }
+
+  function linkProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(p);
+      gl.deleteProgram(p);
+      throw new Error(info || 'Program link error');
+    }
+    return p;
+  }
+
+  const vsSource = document.getElementById('vs').text;
+  const fsTemplate = document.getElementById('fsTemplate').text;
+  const DEFAULT_EXPR = '0.5 + 0.5 * sin(log(max(growth, 0.0001)) * 14.0 + 1.4 * cos(phi * 2.0)) * cos(theta * 1.5 - phi)';
+
+  let prog = linkProgram(vsSource, fsTemplate.replace('__TEX_EXPR__', DEFAULT_EXPR));
+  gl.useProgram(prog);
+
+  const U_RES = 300;
+  const V_RES = 64;
+  const numVerts = (U_RES + 1) * (V_RES + 1);
+  const uvs = new Float32Array(numVerts * 2);
+
+  let ptr = 0;
+  for (let i = 0; i <= U_RES; i++) {
+    const u = i / U_RES;
+    for (let j = 0; j <= V_RES; j++) {
+      const phi = (j / V_RES) * Math.PI * 2;
+      uvs[ptr++] = u;
+      uvs[ptr++] = phi;
+    }
+  }
+
+  const numIndices = U_RES * V_RES * 6;
+  const indices = extUint ? new Uint32Array(numIndices) : new Uint16Array(numIndices);
+  let iPtr = 0;
+  for (let i = 0; i < U_RES; i++) {
+    for (let j = 0; j < V_RES; j++) {
+      const a = i * (V_RES + 1) + j;
+      const b = a + (V_RES + 1);
+      const c = a + 1;
+      const d = b + 1;
+      indices[iPtr++] = a; indices[iPtr++] = b; indices[iPtr++] = c;
+      indices[iPtr++] = c; indices[iPtr++] = b; indices[iPtr++] = d;
+    }
+  }
+
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+
+  let locs = {};
+  function bindLocations() {
+    const aUvLoc = gl.getAttribLocation(prog, 'a_uv');
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.enableVertexAttribArray(aUvLoc);
+    gl.vertexAttribPointer(aUvLoc, 2, gl.FLOAT, false, 0, 0);
+
+    locs = {
+      mvp: gl.getUniformLocation(prog, 'u_mvp'),
+      W: gl.getUniformLocation(prog, 'u_W'),
+      D: gl.getUniformLocation(prog, 'u_D'),
+      T: gl.getUniformLocation(prog, 'u_T'),
+      turns: gl.getUniformLocation(prog, 'u_turns'),
+      ribs: gl.getUniformLocation(prog, 'u_ribs'),
+      rfreq: gl.getUniformLocation(prog, 'u_rfreq')
+    };
+  }
+  bindLocations();
+
+  const paramKeys = ['w', 'd', 't', 'turns', 'ribs', 'rfreq'];
+  const ui = {};
+  paramKeys.forEach(k => {
+    const slider = document.getElementById(k);
+    const num = document.getElementById(k + '_num');
+    slider.addEventListener('input', () => { num.value = slider.value; });
+    num.addEventListener('input', () => {
+      if (num.value !== '') slider.value = num.value;
+    });
+    ui[k] = slider;
+  });
+
+  const texInput = document.getElementById('texExpr');
+  const texStatus = document.getElementById('texStatus');
+
+  function toGlslExpr(raw) {
+    let expr = raw.trim();
+    if (!expr) throw new Error('Empty formula');
+    if (/[;{}#]/.test(expr)) throw new Error('Invalid characters');
+
+    expr = expr.replace(/\^/g, ',');
+    expr = expr.replace(/\b(\d+)(\s*[+\-*/,)])/g, (_, n, tail) => `${n}.0${tail}`);
+    expr = expr.replace(/\b(\d+)$/g, '$1.0');
+
+    const allowedIdents = new Set([
+      'u', 'v', 'theta', 'phi', 'growth', 'x', 'y', 'z',
+      'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+      'abs', 'min', 'max', 'clamp', 'floor', 'ceil', 'fract', 'mod',
+      'pow', 'sqrt', 'exp', 'log', 'sign', 'mix', 'step', 'smoothstep'
+    ]);
+    const idents = expr.match(/\b[a-zA-Z_][a-zA-Z0-9_]*\b/g) || [];
+    for (const id of idents) {
+      if (!allowedIdents.has(id)) throw new Error(`Unknown symbol: ${id}`);
+    }
+    return expr;
+  }
+
+  function compileCpuExpr(raw) {
+    let jsExpr = raw.trim();
+    if (!jsExpr) throw new Error('Empty formula');
+    jsExpr = jsExpr.replace(/\^/g, '**');
+    const fn = new Function(
+      'u', 'v', 'theta', 'phi', 'growth', 'x', 'y', 'z',
+      `const { sin, cos, tan, asin, acos, atan, atan2, abs, min, max, floor, ceil, pow, sqrt, exp, log, sign } = Math;
+       const clamp = (val, lo, hi) => Math.max(lo, Math.min(hi, val));
+       const fract = val => val - Math.floor(val);
+       const mod = (a, b) => a - b * Math.floor(a / b);
+       const mix = (a, b, t) => a + (b - a) * t;
+       const step = (edge, val) => val < edge ? 0 : 1;
+       const smoothstep = (e0, e1, val) => {
+         const t = clamp((val - e0) / (e1 - e0), 0, 1);
+         return t * t * (3 - 2 * t);
+       };
+       const res = (${jsExpr});
+       return clamp(Number.isFinite(res) ? res : 0.5, 0, 1);`
+    );
+    const testVal = fn(0.5, 0.5, 3.14, 1.57, 2.0, 0, 0, 0);
+    if (!Number.isFinite(testVal)) throw new Error('Non-numeric result');
+    return fn;
+  }
+
+  let cpuTexFn = compileCpuExpr(DEFAULT_EXPR);
+
+  function applyTextureFormula() {
+    const raw = texInput.value;
+    try {
+      const glslExpr = toGlslExpr(raw);
+      const nextCpuFn = compileCpuExpr(raw);
+      const nextProg = linkProgram(vsSource, fsTemplate.replace('__TEX_EXPR__', glslExpr));
+      gl.deleteProgram(prog);
+      prog = nextProg;
+      gl.useProgram(prog);
+      bindLocations();
+      cpuTexFn = nextCpuFn;
+      texInput.classList.remove('err');
+      texStatus.textContent = 'GLSL + CPU active';
+    } catch (err) {
+      texInput.classList.add('err');
+      texStatus.textContent = err.message;
+    }
+  }
+
+  texInput.addEventListener('input', applyTextureFormula);
+  document.getElementById('resetTex').addEventListener('click', () => {
+    texInput.value = DEFAULT_EXPR;
+    applyTextureFormula();
+  });
+
+  function getParams() {
+    return {
+      W: parseFloat(ui.w.value) || 1.05,
+      D: parseFloat(ui.d.value) || 0.0,
+      T: parseFloat(ui.t.value) || 0.0,
+      turns: parseFloat(ui.turns.value) || 1.0,
+      ribs: parseFloat(ui.ribs.value) || 0.0,
+      rfreq: parseFloat(ui.rfreq.value) || 1.0
+    };
+  }
+
+  function evalShellCPU(u, phi, p) {
+    const theta = u * p.turns * Math.PI * 2;
+    const expFactor = Math.pow(p.W, theta / (Math.PI * 2));
+    const ribMod = 1.0 + p.ribs * Math.sin(theta * p.rfreq);
+    const r0 = (1.0 - p.D) * ribMod;
+    const rc = 1.0;
+    const r = (rc + r0 * Math.cos(phi)) * expFactor;
+    const y = -(p.T * rc + r0 * Math.sin(phi)) * expFactor;
+    const x = r * Math.cos(theta);
+    const z = r * Math.sin(theta);
+    return [x, y, z];
+  }
+
+  function mix(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function shellColorCPU(u, v, pos, p) {
+    const theta = u * p.turns * Math.PI * 2;
+    const phi = v * Math.PI * 2;
+    const growth = Math.pow(p.W, theta / (Math.PI * 2));
+    const tVal = cpuTexFn(u, v, theta, phi, growth, pos[0], pos[1], pos[2]);
+
+    let r = mix(0.95, 0.58, tVal);
+    let g = mix(0.90, 0.28, tVal);
+    let b = mix(0.81, 0.17, tVal);
+
+    const deepWeight = Math.pow(tVal, 3.0) * 0.25;
+    r = mix(r, 0.32, deepWeight);
+    g = mix(g, 0.16, deepWeight);
+    b = mix(b, 0.12, deepWeight);
+    return [r, g, b];
+  }
+
+  function buildGLB() {
+    const p = getParams();
+    const positions = new Float32Array(numVerts * 3);
+    const normals = new Float32Array(numVerts * 3);
+    const colors = new Float32Array(numVerts * 3);
+    const texcoords = new Float32Array(numVerts * 2);
+
+    const minPos = [Infinity, Infinity, Infinity];
+    const maxPos = [-Infinity, -Infinity, -Infinity];
+    const eps = 0.001;
+
+    for (let i = 0; i <= U_RES; i++) {
+      const u = i / U_RES;
+      for (let j = 0; j <= V_RES; j++) {
+        const v = j / V_RES;
+        const phi = v * Math.PI * 2;
+        const idx = i * (V_RES + 1) + j;
+
+        const pos = evalShellCPU(u, phi, p);
+        const pu = evalShellCPU(u + eps, phi, p);
+        const pv = evalShellCPU(u, phi + eps, p);
+
+        const dPdu = [pu[0] - pos[0], pu[1] - pos[1], pu[2] - pos[2]];
+        const dPdv = [pv[0] - pos[0], pv[1] - pos[1], pv[2] - pos[2]];
+
+        let nx = dPdu[1] * dPdv[2] - dPdu[2] * dPdv[1];
+        let ny = dPdu[2] * dPdv[0] - dPdu[0] * dPdv[2];
+        let nz = dPdu[0] * dPdv[1] - dPdu[1] * dPdv[0];
+        const len = Math.hypot(nx, ny, nz) || 1.0;
+        nx /= len; ny /= len; nz /= len;
+
+        positions[idx * 3] = pos[0];
+        positions[idx * 3 + 1] = pos[1];
+        positions[idx * 3 + 2] = pos[2];
+
+        for (let k = 0; k < 3; k++) {
+          if (pos[k] < minPos[k]) minPos[k] = pos[k];
+          if (pos[k] > maxPos[k]) maxPos[k] = pos[k];
+        }
+
+        normals[idx * 3] = nx;
+        normals[idx * 3 + 1] = ny;
+        normals[idx * 3 + 2] = nz;
+
+        const col = shellColorCPU(u, v, pos, p);
+        colors[idx * 3] = col[0];
+        colors[idx * 3 + 1] = col[1];
+        colors[idx * 3 + 2] = col[2];
+
+        texcoords[idx * 2] = u;
+        texcoords[idx * 2 + 1] = v;
+      }
+    }
+
+    const glbIndices = new Uint32Array(numIndices);
+    glbIndices.set(indices);
+
+    const posBytes = positions.byteLength;
+    const normBytes = normals.byteLength;
+    const colBytes = colors.byteLength;
+    const uvBytes = texcoords.byteLength;
+    const idxBytes = glbIndices.byteLength;
+
+    const pad4 = n => (n + 3) & ~3;
+    const totalBinBytes = pad4(posBytes + normBytes + colBytes + uvBytes + idxBytes);
+    const binBuffer = new ArrayBuffer(totalBinBytes);
+    const binView = new Uint8Array(binBuffer);
+
+    let offset = 0;
+    binView.set(new Uint8Array(positions.buffer), offset);
+    const posOffset = offset;
+    offset += posBytes;
+
+    binView.set(new Uint8Array(normals.buffer), offset);
+    const normOffset = offset;
+    offset += normBytes;
+
+    binView.set(new Uint8Array(colors.buffer), offset);
+    const colOffset = offset;
+    offset += colBytes;
+
+    binView.set(new Uint8Array(texcoords.buffer), offset);
+    const uvOffset = offset;
+    offset += uvBytes;
+
+    binView.set(new Uint8Array(glbIndices.buffer), offset);
+    const idxOffset = offset;
+
+    const gltf = {
+      asset: { version: '2.0', generator: 'Raup Shell WebGL Generator' },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ mesh: 0 }],
+      meshes: [{
+        primitives: [{
+          attributes: {
+            POSITION: 0,
+            NORMAL: 1,
+            COLOR_0: 2,
+            TEXCOORD_0: 3
+          },
+          indices: 4,
+          material: 0
+        }]
+      }],
+      materials: [{
+        pbrMetallicRoughness: {
+          baseColorFactor: [1.0, 1.0, 1.0, 1.0],
+          metallicFactor: 0.05,
+          roughnessFactor: 0.45
+        },
+        doubleSided: true
+      }],
+      buffers: [{ byteLength: totalBinBytes }],
+      bufferViews: [
+        { buffer: 0, byteOffset: posOffset, byteLength: posBytes, target: 34962 },
+        { buffer: 0, byteOffset: normOffset, byteLength: normBytes, target: 34962 },
+        { buffer: 0, byteOffset: colOffset, byteLength: colBytes, target: 34962 },
+        { buffer: 0, byteOffset: uvOffset, byteLength: uvBytes, target: 34962 },
+        { buffer: 0, byteOffset: idxOffset, byteLength: idxBytes, target: 34963 }
+      ],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: numVerts, type: 'VEC3', min: minPos, max: maxPos },
+        { bufferView: 1, componentType: 5126, count: numVerts, type: 'VEC3' },
+        { bufferView: 2, componentType: 5126, count: numVerts, type: 'VEC3' },
+        { bufferView: 3, componentType: 5126, count: numVerts, type: 'VEC2' },
+        { bufferView: 4, componentType: 5125, count: numIndices, type: 'SCALAR' }
+      ]
+    };
+
+    const encoder = new TextEncoder();
+    const jsonBytes = encoder.encode(JSON.stringify(gltf));
+    const jsonPaddedLen = pad4(jsonBytes.byteLength);
+    const jsonPadded = new Uint8Array(jsonPaddedLen);
+    jsonPadded.fill(0x20);
+    jsonPadded.set(jsonBytes);
+
+    const totalGlbLen = 12 + 8 + jsonPaddedLen + 8 + totalBinBytes;
+    const glb = new ArrayBuffer(totalGlbLen);
+    const dv = new DataView(glb);
+    const outBytes = new Uint8Array(glb);
+
+    dv.setUint32(0, 0x46546C67, true);
+    dv.setUint32(4, 2, true);
+    dv.setUint32(8, totalGlbLen, true);
+
+    dv.setUint32(12, jsonPaddedLen, true);
+    dv.setUint32(16, 0x4E4F534A, true);
+    outBytes.set(jsonPadded, 20);
+
+    const binHeaderPos = 20 + jsonPaddedLen;
+    dv.setUint32(binHeaderPos, totalBinBytes, true);
+    dv.setUint32(binHeaderPos + 4, 0x004E4942, true);
+    outBytes.set(binView, binHeaderPos + 8);
+
+    return new Blob([glb], { type: 'model/gltf-binary' });
+  }
+
+  document.getElementById('exportGlb').addEventListener('click', () => {
+    const p = getParams();
+    const blob = buildGLB();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `raup_shell_W${p.W}_D${p.D}_T${p.T}_turns${p.turns}.glb`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  function multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        out[j * 4 + i] = a[i] * b[j * 4] + a[i + 4] * b[j * 4 + 1] + a[i + 8] * b[j * 4 + 2] + a[i + 12] * b[j * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function perspective(fov, aspect, near, far) {
+    const f = 1.0 / Math.tan(fov / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, (2 * far * near) * nf, 0
+    ]);
+  }
+
+  let proj = new Float32Array(16);
+  function resizeViewport() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width * dpr));
+    const h = Math.max(1, Math.floor(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0, 0, w, h);
+      proj = perspective(Math.PI / 4, w / h, 0.1, 1000.0);
+    }
+  }
+  window.addEventListener('resize', resizeViewport);
+  resizeViewport();
+
+  let rotX = 0.4, rotY = 0.0, zoom = 25.0;
+  let panX = 0.0, panY = 0.0;
+  let dragging = false, lastX = 0, lastY = 0;
+
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => dragging = false);
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+
+    if (e.shiftKey) {
+      const panSpeed = zoom * 0.0015;
+      panX += dx * panSpeed;
+      panY -= dy * panSpeed;
+    } else {
+      rotY += dx * 0.01;
+      rotX += dy * 0.01;
+    }
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom = Math.max(2.0, Math.min(250.0, zoom + e.deltaY * 0.02));
+  }, { passive: false });
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(0.047, 0.047, 0.055, 1.0);
+
+  const indexType = extUint ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+
+  function render() {
+    resizeViewport();
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const p = getParams();
+    const maxScale = Math.pow(p.W, p.turns);
+    const yOffset = (p.T * maxScale) * 0.4;
+
+    const cx = Math.cos(rotX), sx = Math.sin(rotX);
+    const cy = Math.cos(rotY), sy = Math.sin(rotY);
+
+    const view = new Float32Array([
+      cy,      sx * sy, -cx * sy, 0,
+      0,       cx,       sx,      0,
+      sy,     -sx * cy,  cx * cy, 0,
+      panX,    yOffset + panY, -zoom, 1
+    ]);
+
+    const mvp = multiply(proj, view);
+
+    gl.uniformMatrix4fv(locs.mvp, false, mvp);
+    gl.uniform1f(locs.W, p.W);
+    gl.uniform1f(locs.D, p.D);
+    gl.uniform1f(locs.T, p.T);
+    gl.uniform1f(locs.turns, p.turns);
+    gl.uniform1f(locs.ribs, p.ribs);
+    gl.uniform1f(locs.rfreq, p.rfreq);
+
+    gl.drawElements(gl.TRIANGLES, numIndices, indexType, 0);
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

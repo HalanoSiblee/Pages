@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UTF8 — Diagram Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <strong>UTF8 Diagram Studio</strong>
+  <span>Editable Unicode diagrams · layered projects · UTF-8 text export</span>
+</header>
+
+<main>
+  <aside>
+    <h3>Tools</h3>
+    <div class="tools" id="tools">
+      <button data-tool="select" class="active">↖ Select / Move <span class="kbd">M</span></button>
+      <button data-tool="text">T Text <span class="kbd">T</span></button>
+      <button data-tool="rect">□ Rectangle <span class="kbd">R</span></button>
+      <button data-tool="circle">○ Ellipse <span class="kbd">C</span></button>
+      <button data-tool="triangle">△ Triangle <span class="kbd">G</span></button>
+      <button data-tool="line">╱ Line <span class="kbd">L</span></button>
+      <button data-tool="point">· Point <span class="kbd">P</span></button>
+      <button data-tool="erase">⌫ Erase <span class="kbd">E</span></button>
+    </div>
+
+    <label for="newText">New text object</label>
+    <textarea id="newText" placeholder="Type UTF-8 text…">Hello, world!</textarea>
+
+    <label for="charset">Shape character set</label>
+    <select id="charset">
+      <option value="unicode">Unicode box drawing</option>
+      <option value="ascii">Plain ASCII</option>
+    </select>
+
+    <label for="newFillPattern">New shape fill pattern</label>
+    <input id="newFillPattern" type="text" maxlength="64" placeholder="e.g. .oO@  (blank = no fill)" autocomplete="off" spellcheck="false">
+
+    <p class="hint">Shapes are drawn on the active layer. Fill patterns repeat horizontally across each filled row.</p>
+    <p class="hint">Press <span class="kbd">Esc</span> to drop the selection and return to the select tool.</p>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <button id="newProject">New</button>
+      <button id="openProject">Open .utf8dia</button>
+      <button id="saveProject">Save .utf8dia</button>
+      <button id="undo">↶ Undo</button>
+      <button id="duplicateObject" title="Duplicate selected object or active layer into a new layer (Ctrl+D)">Duplicate → layer</button>
+      <button id="duplicateInPlace" title="Duplicate selected object in the same layer (Ctrl+Shift+D)">Duplicate in place</button>
+      <button id="deleteObject">Delete</button>
+      <span id="status" class="status" role="status">x: 0  y: 0</span>
+      <div class="spacer"></div>
+      <button id="exportTxt">Export .txt</button>
+      <button id="copyTxt">Copy text</button>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <canvas id="canvas" tabindex="0" role="application" aria-label="UTF8DIA drawing editor. Press Escape to focus the editor."></canvas>
+    </div>
+
+    <div class="helpbar">
+      Origin: top-left (0, 0) · <span class="kbd">M</span> Select · <span class="kbd">T</span> Text · <span class="kbd">R</span> Rect ·
+      <span class="kbd">C</span> Ellipse · <span class="kbd">G</span> Triangle · <span class="kbd">L</span> Line · <span class="kbd">P</span> Point ·
+      <span class="kbd">E</span> Erase · <span class="kbd">Ctrl+D</span> Duplicate · <span class="kbd">Del</span> delete ·
+      <span class="kbd">Ctrl+S</span> save · <span class="kbd">Esc</span> focus editor
+    </div>
+  </section>
+
+  <aside class="right">
+    <h3>Layers</h3>
+    <div class="row">
+      <button class="smallbtn" id="addLayer">＋ Add layer</button>
+      <button class="smallbtn" id="removeLayer">－ Remove</button>
+    </div>
+    <div class="row">
+      <button class="smallbtn" id="layerUp">↑ Raise</button>
+      <button class="smallbtn" id="layerDown">↓ Lower</button>
+    </div>
+    <div class="row">
+      <button class="smallbtn" id="duplicateLayer">Duplicate → new</button>
+      <button class="smallbtn" id="mergeDown">Merge down</button>
+    </div>
+    <button class="wide" id="flattenLayers">Flatten all layers</button>
+
+    <p class="hint">Click the pencil to rename a layer (or double-click its name). Duplicate puts the selected object — or the whole active layer — on a fresh layer. Merge down rasterizes the active layer together with the layer below into editable text runs. Flatten keeps the visible composite and removes hidden layers.</p>
+
+    <div class="layerlist" id="layerList"></div>
+
+    <h3 class="spaced">Project</h3>
+    <div class="prop-grid">
+      <div><label for="gridCols">Columns</label><input id="gridCols" type="number" min="10" max="300" value="100"></div>
+      <div><label for="gridRows">Rows</label><input id="gridRows" type="number" min="5" max="150" value="40"></div>
+    </div>
+    <button class="wide" id="resizeGrid">Apply grid size</button>
+    <p class="hint" id="exportMode">Monochrome project · pure UTF-8 export</p>
+
+    <h3 class="spaced">Selected object</h3>
+    <div id="properties">
+      <div class="prop-empty">Nothing selected. Select or create an object to edit its text, position, and color.</div>
+    </div>
+  </aside>
+</main>
+
+<footer class="app-footer" aria-label="Operator signature">
+  <div class="identity">
+    <strong><a href="https://linktr.ee/halanosiblee">HalanoSiblee</a></strong>
+    <span>AI Operator</span>
+  </div>
+</footer>
+
+<dialog id="projectDialog" class="project-dialog" aria-labelledby="projectDialogTitle">
+  <form method="dialog" id="projectDialogForm">
+    <h2 id="projectDialogTitle">Create project</h2>
+    <p>Choose the text export mode now. This setting is saved in the .utf8dia project.</p>
+
+    <label for="newProjectName">Project name</label>
+    <input id="newProjectName" type="text" maxlength="80" value="diagram" autocomplete="off">
+
+    <label class="inlinecheck project-color-choice">
+      <input type="checkbox" id="newColorMode"> Color project — include ANSI SGR
+    </label>
+
+    <div class="dialog-actions">
+      <button type="button" id="cancelProject">Cancel</button>
+      <button type="button" id="createProject" class="primary">Create project</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="fileOpen" accept=".utf8dia,application/json,text/plain" class="hidden">
+
+<script src="app.js" defer></script>
+</body>
+</html>

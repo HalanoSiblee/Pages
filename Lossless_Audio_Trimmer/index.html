@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mono · 60FPS lossless trimmer</title>
+  <style>
+    /* ----- monochrome, minimal, neutral ----- */
+    * {
+      box-sizing: border-box;
+      font-family: 'SF Mono', 'Fira Code', 'Menlo', 'Cascadia Code', monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: #0e0e0e;
+      color: #ddd;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 16px 18px;
+      gap: 12px;
+    }
+
+    .bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+    }
+
+    /* monochrome canvas container */
+    .canvas-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 120px;
+      width: 100%;
+      background: #111;
+      border: 1px solid #2a2a2a;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      background: #0a0a0a;
+      display: block;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    /* mono inputs, buttons – only greyscale */
+    input[type="number"] {
+      background: #1a1a1a;
+      color: #eee;
+      border: 1px solid #3a3a3a;
+      padding: 6px 8px;
+      width: 108px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="number"]:focus {
+      border-color: #777;
+    }
+    input[type="file"] {
+      background: #1a1a1a;
+      border: 1px solid #3a3a3a;
+      padding: 6px 10px;
+      color: #ccc;
+      font-size: 13px;
+      border-radius: 0;
+      cursor: pointer;
+    }
+    input[type="file"]::file-selector-button {
+      background: #222;
+      border: 1px solid #444;
+      color: #ddd;
+      padding: 5px 12px;
+      margin-right: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button {
+      background: #1f1f1f;
+      color: #ddd;
+      border: 1px solid #3a3a3a;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      transition: background 0.1s, border-color 0.1s;
+      font-family: inherit;
+      border-radius: 0;
+    }
+    button:hover:not(:disabled) {
+      background: #2c2c2c;
+      border-color: #5a5a5a;
+    }
+    button:active:not(:disabled) {
+      background: #3a3a3a;
+    }
+    button:disabled {
+      background: #141414;
+      color: #4a4a4a;
+      border-color: #222;
+      cursor: default;
+    }
+    button.active {
+      background: #2e2e2e;
+      border-color: #6b6b6b;
+      color: #fff;
+      box-shadow: inset 0 0 0 1px #555;
+    }
+
+    #exportBtn {
+      background: #1e1e1e;
+      border-color: #4a4a4a;
+      color: #eee;
+    }
+    #exportBtn:hover:not(:disabled) {
+      background: #2e2e2e;
+    }
+
+    .muted, .hints {
+      color: #7a7a7a;
+      font-size: 12px;
+      letter-spacing: 0.2px;
+    }
+    .hints {
+      margin-left: auto;
+      font-size: 11px;
+      color: #5e5e5e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #status {
+      color: #9a9a9a;
+    }
+    #durOut, #posOut {
+      color: #b0b0b0;
+      min-width: 80px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="bar">
+      <input type="file" id="fileInput" accept="audio/*">
+      <span id="status" class="muted">select audio file</span>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="bar">
+      <label>start(s) <input type="number" id="startIn" value="0" step="0.01" disabled></label>
+      <label>end(s) <input type="number" id="endIn" value="0" step="0.01" disabled></label>
+      <span id="durOut" class="muted">sel: 0.00s</span>
+      <span id="posOut" class="muted">pos: 0.00s</span>
+    </div>
+
+    <div class="bar">
+      <button id="playBtn" disabled>play / pause</button>
+      <button id="stopBtn" disabled>stop</button>
+      <button id="loopBtn" disabled>loop: off</button>
+      <button id="exportBtn" disabled>export wav</button>
+      <span class="hints">right‑click: seek inside · ←/→: 0.25s (shift:1s) · space/p: play · s/esc: stop</span>
+    </div>
+  </div>
+
+  <!-- EXTERNAL JAVASCRIPT -->
+  <script src="script.js"></script>
+</body>
+</html>

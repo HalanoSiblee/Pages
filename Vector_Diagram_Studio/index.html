@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vector Diagram Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <strong>Vector Diagram Studio</strong>
+  <span>Layered vector drawings · PNG / SVG export · same workflow, no grid</span>
+</header>
+
+<main>
+  <aside>
+    <h3>Tools</h3>
+    <div class="tools" id="tools">
+      <button data-tool="select" class="active">↖ Select <span class="kbd">V</span></button>
+      <button data-tool="rect">□ Rect <span class="kbd">R</span></button>
+      <button data-tool="ellipse">○ Ellipse <span class="kbd">O</span></button>
+      <button data-tool="line">╱ Line <span class="kbd">L</span></button>
+      <button data-tool="triangle">△ Triangle <span class="kbd">A</span></button>
+      <button data-tool="polygon">⬠ Polygon <span class="kbd">G</span></button>
+      <button data-tool="pen">✎ Path <span class="kbd">P</span></button>
+      <button data-tool="text">T Text <span class="kbd">T</span></button>
+      <button data-tool="erase">⌫ Erase <span class="kbd">E</span></button>
+    </div>
+
+    <label for="textValue">Text content</label>
+    <input id="textValue" type="text" value="Label" autocomplete="off">
+
+    <label for="fontSize">Font size (px)</label>
+    <input id="fontSize" type="number" min="6" max="200" value="18">
+
+    <label for="fillColor">Default fill</label>
+    <div class="row">
+      <input id="fillColor" type="color" value="#cfcfcf">
+      <input id="fillAlpha" type="number" min="0" max="1" step="0.05" value="0.25">
+    </div>
+
+    <label for="fillPattern">Fill pattern</label>
+    <input id="fillPattern" type="text" maxlength="64" placeholder="e.g. .oO@  (blank = solid)" autocomplete="off" spellcheck="false">
+
+    <label for="strokeColor">Default stroke</label>
+    <div class="row">
+      <input id="strokeColor" type="color" value="#e8e8e8">
+      <input id="strokeWidth" type="number" min="0.5" max="20" step="0.5" value="1.5">
+    </div>
+
+    <p class="hint">New shapes use these defaults. Edit any object's own fill/stroke/pattern in the right panel.</p>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <button id="newProject">New</button>
+      <button id="openProject">Open .vdia</button>
+      <button id="saveProject">Save .vdia</button>
+      <button id="undo">↶ Undo</button>
+      <button id="duplicateObject">Duplicate <span class="kbd">Ctrl+D</span></button>
+      <button id="duplicateLayerBtn" title="Duplicate selected object or layer into a new layer">Duplicate → layer</button>
+      <button id="deleteObject">Delete</button>
+      <span id="status" class="status" role="status">x: 0 y: 0</span>
+      <div class="spacer"></div>
+      <button id="toggleSnap" class="active" title="Snap drawing to 8px grid">Snap: On</button>
+      <button id="toggleGrid" title="Toggle visible grid">Grid: Off</button>
+      <input id="gridSize" type="number" min="4" max="100" value="16" title="Grid spacing in px" class="grid-size">
+      <button id="exportPng">Export PNG</button>
+      <button id="exportSvg">Export SVG</button>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <canvas id="canvas" tabindex="0" role="application" aria-label="Vector drawing editor. Press Escape to focus the editor."></canvas>
+    </div>
+
+    <div class="helpbar">
+      <span class="kbd">V</span> Select · <span class="kbd">R</span> Rect · <span class="kbd">O</span> Ellipse · <span class="kbd">A</span> Triangle ·
+      <span class="kbd">L</span> Line · <span class="kbd">G</span> Polygon · <span class="kbd">P</span> Path · <span class="kbd">T</span> Text ·
+      <span class="kbd">E</span> Erase · <span class="kbd">Ctrl+D</span> Duplicate · <span class="kbd">Ctrl+Z</span> Undo ·
+      <span class="kbd">Ctrl+S</span> Save · <span class="kbd">Esc</span> Focus editor · <span class="kbd">Shift</span> constrain
+    </div>
+  </section>
+
+  <aside class="right">
+    <h3>Layers</h3>
+    <div class="row">
+      <button class="smallbtn" id="addLayer">＋ Add</button>
+      <button class="smallbtn" id="removeLayer">－ Remove</button>
+    </div>
+    <div class="row">
+      <button class="smallbtn" id="layerUp">↑ Raise</button>
+      <button class="smallbtn" id="layerDown">↓ Lower</button>
+    </div>
+    <div class="row">
+      <button class="smallbtn" id="duplicateLayer">Duplicate → new</button>
+      <button class="smallbtn" id="mergeDown">Merge down</button>
+    </div>
+    <button class="wide" id="flattenLayers">Flatten all layers</button>
+
+    <p class="hint">Double-click a layer name to rename. Lock protects a layer. Merge down combines the active layer into the one below.</p>
+
+    <div class="layerlist" id="layerList"></div>
+
+    <h3 class="spaced">Canvas</h3>
+    <div class="prop-grid">
+      <div><label for="canvasW">Width</label><input id="canvasW" type="number" min="100" max="4000" value="800"></div>
+      <div><label for="canvasH">Height</label><input id="canvasH" type="number" min="100" max="4000" value="600"></div>
+    </div>
+    <button class="wide" id="resizeCanvas">Apply canvas size</button>
+
+    <h3 class="spaced">Selected object</h3>
+    <div id="properties">
+      <div class="prop-empty">Nothing selected. Create a shape or click one to edit its geometry, fill, and stroke.</div>
+    </div>
+  </aside>
+</main>
+
+<footer class="app-footer" aria-label="Operator signature">
+  <div class="identity">
+    <strong><a href="https://linktr.ee/halanosiblee">HalanoSiblee</a></strong>
+    <span>AI Operator</span>
+  </div>
+</footer>
+
+<input type="file" id="fileOpen" accept=".vdia,application/json" class="hidden">
+
+<script src="app.js" defer></script>
+</body>
+</html>

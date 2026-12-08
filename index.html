@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halano Pages</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg: #111;
+    --bg: #fff;
+    --line: #ccc;
+    --muted: #888;
+    --thumb-bg: #eee;
+    --hatch-a: #eee;
+    --hatch-b: #ddd;
+    --bg-opacity-idle: .20;
+    --bg-opacity-hover: .60;
+    --hover-fg: #fff;
+    --hover-bg: #111;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #eee;
+      --bg: #111;
+      --line: #333;
+      --muted: #777;
+      --thumb-bg: #222;
+      --hatch-a: #222;
+      --hatch-b: #2a2a2a;
+      --hover-fg: #000;
+      --hover-bg: #eee;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  body {
+    font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    min-height: 100vh;
+  }
+
+  /* full-page background layer — full color, always visible at idle opacity */
+  #bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: var(--bg-opacity-idle);
+    transition: opacity .3s ease;
+    pointer-events: none;
+    will-change: opacity;
+  }
+  #bg.hover { opacity: var(--bg-opacity-hover); }
+
+  /* page content sits above the bg layer, aligned left in a narrow column */
+  .page {
+    position: relative;
+    z-index: 1;
+    width: 260px;              /* narrow column on the left */
+    max-width: 260px;
+    margin: 2rem 0 2rem 2rem;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    margin: 0 0 1.25rem;
+    padding-bottom: .6rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #q {
+    width: 100%;
+    padding: .5rem .6rem;
+    font: inherit;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    outline: none;
+    margin-bottom: 1rem;
+    transition: border-color .12s;
+  }
+  #q:focus { border-color: var(--fg); }
+
+  /* vertical stack — one box per row */
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+  }
+
+  .box {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    border: 1px solid var(--line);
+    padding: .4rem;
+    text-decoration: none;
+    color: inherit;
+    word-break: break-all;
+    background: var(--bg);
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .box:hover,
+  .box:focus-visible {
+    background: var(--hover-bg);
+    color: var(--hover-fg);
+    border-color: var(--hover-bg);
+    outline: none;
+  }
+
+  /* small square thumb on the left of each row */
+  .thumb {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    background: var(--thumb-bg);
+    overflow: hidden;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: grayscale(1);
+  }
+  .box:hover .thumb,
+  .box:focus-visible .thumb { background: var(--hover-bg); }
+  .box:hover .thumb img,
+  .box:focus-visible .thumb img { background: var(--hover-bg); }
+
+  .label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .box.missing .thumb img { display: none; }
+  .box.missing .thumb {
+    background:
+      repeating-linear-gradient(45deg,
+        var(--hatch-a), var(--hatch-a) 6px,
+        var(--hatch-b) 6px, var(--hatch-b) 12px);
+    border: 1px solid var(--line);
+  }
+
+  .empty {
+    color: var(--muted);
+    padding: 2rem 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg" aria-hidden="true"></div>
+
+<div class="page">
+  <h1>Halano siblee html5 static projects</h1>
+  <input id="q" type="search" placeholder="fuzzy filter…" autofocus autocomplete="off" spellcheck="false">
+  <div class="grid" id="grid"><div class="empty">loading…</div></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const grid = document.getElementById("grid");
+  const q    = document.getElementById("q");
+  const bg   = document.getElementById("bg");
+
+  const DEFAULT_BG = "index.webp";
+
+  let dirs = [];
+  let shown = [];
+  let lastFilter = null;
+
+  // ---- page-background layer -------------------------------------------
+  let currentUrl = "";
+
+  function setBg(url) {
+    if (!url) url = DEFAULT_BG;
+    if (url === currentUrl) return;
+    currentUrl = url;
+
+    const probe = new Image();
+    probe.onload = () => {
+      if (currentUrl !== url) return;
+      bg.style.backgroundImage = `url("${url}")`;
+    };
+    probe.onerror = () => {
+      if (currentUrl === url && url === DEFAULT_BG) {
+        bg.style.backgroundImage = "";
+      }
+    };
+    probe.src = url;
+  }
+
+  function setHover(on) {
+    bg.classList.toggle("hover", on);
+  }
+
+  grid.addEventListener("mouseover", e => {
+    const box = e.target.closest(".box");
+    if (box && !box.classList.contains("missing")) setBg(box.dataset.thumb);
+    setHover(true);
+  });
+  grid.addEventListener("mouseleave", () => {
+    setBg(DEFAULT_BG);
+    setHover(false);
+  });
+  grid.addEventListener("focusin", e => {
+    const box = e.target.closest(".box");
+    if (box && !box.classList.contains("missing")) setBg(box.dataset.thumb);
+    setHover(true);
+  });
+  grid.addEventListener("focusout", () => {
+    setBg(DEFAULT_BG);
+    setHover(false);
+  });
+
+  // ---- fuzzy filter ----------------------------------------------------
+  function fuzzy(haystack, needle) {
+    if (!needle) return true;
+    const h = haystack.toLowerCase();
+    const n = needle.toLowerCase();
+    let i = 0, j = 0;
+    while (i < h.length && j < n.length) {
+      if (h.charCodeAt(i) === n.charCodeAt(j)) j++;
+      i++;
+    }
+    return j === n.length;
+  }
+
+  function makeBox(name) {
+    const a = document.createElement("a");
+    a.className = "box";
+    a.href = name + "/";
+    a.dataset.thumb = name + "/index.webp";
+
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.alt = "";
+    img.src = name + "/index.webp";
+    img.addEventListener("error", () => a.classList.add("missing"), { once: true });
+
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = name;
+
+    thumb.appendChild(img);
+    a.appendChild(thumb);
+    a.appendChild(label);
+    return a;
+  }
+
+  function render(filter) {
+    const next = dirs.filter(d => fuzzy(d, filter));
+
+    if (filter === lastFilter && next.length === shown.length &&
+        next.every((v, i) => v === shown[i])) {
+      return;
+    }
+    lastFilter = filter;
+    shown = next;
+    setBg(DEFAULT_BG);
+    setHover(false);
+
+    if (!next.length) {
+      grid.replaceChildren(Object.assign(document.createElement("div"),
+        { className: "empty", textContent: "no matches" }));
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const d of next) frag.appendChild(makeBox(d));
+    grid.replaceChildren(frag);
+  }
+
+  let t = 0;
+  q.addEventListener("input", () => {
+    clearTimeout(t);
+    t = setTimeout(() => render(q.value.trim()), 60);
+  });
+
+  // ---- load manifest ---------------------------------------------------
+  fetch("manifest", { cache: "no-store" })
+    .then(r => r.ok ? r.text() : Promise.reject("HTTP " + r.status))
+    .then(text => {
+      dirs = text
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(s => s.replace(/\/+$/, ""))
+        .filter(s => s && s !== "." && s !== "..");
+      setBg(DEFAULT_BG);
+      render("");
+    })
+    .catch(err => {
+      grid.replaceChildren(Object.assign(document.createElement("div"), {
+        className: "empty",
+        textContent: "could not load manifest (" + err + ")"
+      }));
+    });
+})();
+</script>
+</body>
+</html>

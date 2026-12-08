@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DJ RAVENS</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- Full-Window Drag & Drop Overlay -->
+<div id="dropOverlay">
+  <div class="drop-card">
+    <div class="drop-title">DROP LOCAL AUDIO FILE</div>
+    <div class="drop-sub">MP3 / WAV / FLAC / OGG / M4A / AAC</div>
+  </div>
+</div>
+
+<!-- Deck Chassis -->
+<main class="deck">
+
+  <!-- Top Header Strip -->
+  <header class="hdr">
+    <div class="hdr-left">
+      <span id="statusDot" class="dot"></span>
+      <span class="brand">DJ-RAVENS</span>
+      <span class="sep">/</span>
+      <span id="trackTitle" class="track-title">NO FILE LOADED — DROP AUDIO OR PRESS [F]</span>
+    </div>
+
+    <div class="hdr-right">
+      <span id="fileMetaBadge" class="badge hidden">STANDBY</span>
+      <label for="fileInput" class="bw-btn b-load">LOAD [F]</label>
+      <input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus" class="hidden" />
+    </div>
+  </header>
+
+  <!-- View Switcher -->
+  <nav class="tabbar" aria-label="Deck Views">
+    <div class="tabbar-left">
+      <button id="tabDeckBtn" type="button" class="bw-btn b-tab is-active" title="Switch to Analyzer &amp; Deck [T / Tab]">
+        01 // DECK &amp; ANALYZER
+      </button>
+      <button id="tabMetaBtn" type="button" class="bw-btn b-tab" title="Switch to Cover Art &amp; Embedded Tags [T / Tab]">
+        02 // COVER &amp; METADATA
+      </button>
+    </div>
+    <div class="tab-hint">SWITCH VIEW: <strong class="k-white">[T]</strong> OR <strong class="k-white">[TAB]</strong></div>
+  </nav>
+
+  <!-- Dynamic Middle Stage -->
+  <div class="stage">
+
+    <!-- VIEW 1: LIVE SIGNAL ANALYZER -->
+    <section id="viewDeckPanel" class="view-deck">
+      <div class="scope-wrap">
+        <canvas id="scopeCanvas" class="fill"></canvas>
+
+        <div id="standbyPrompt" class="standby">
+          <span class="standby-box">DROP LOCAL AUDIO FILE ANYWHERE OR CLICK LOAD [F]</span>
+        </div>
+
+        <div class="viz-bar">
+          <button id="vizWaveBtn" type="button" class="bw-btn b-viz">WAVE</button>
+          <button id="vizFftBtn" type="button" class="bw-btn b-viz is-active">FFT</button>
+          <button id="vizOffBtn" type="button" class="bw-btn b-viz">OFF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: COVER ART & BINARY METADATA -->
+    <section id="viewMetaPanel" class="view-meta hidden">
+      <div class="meta-grid">
+
+        <!-- Embedded Cover Art Box -->
+        <div class="cover-box bw-border">
+          <div class="cover-head">
+            <span class="lbl">EMBEDDED ARTWORK</span>
+            <button id="coverFilterBtn" type="button" class="bw-btn b-mini is-active" title="Toggle Monochrome High-Contrast vs Original Colors">
+              MONO
+            </button>
+          </div>
+
+          <div class="cover-frame">
+            <img id="coverImg" alt="Embedded Album Cover" class="cover-img cover-mono hidden" />
+            <canvas id="coverFallbackCanvas" class="fill"></canvas>
+          </div>
+
+          <div class="cover-foot">
+            <span id="coverFormatText">NO EMBEDDED IMAGE</span>
+            <span id="coverDimText">-- x --</span>
+          </div>
+        </div>
+
+        <!-- Tags & Telemetry -->
+        <div class="meta-col">
+
+          <div class="card bw-border">
+            <div class="card-head">
+              <span class="card-title">EMBEDDED TAG METADATA</span>
+              <span id="tagFormatBadge" class="tiny-badge">NO TAGS</span>
+            </div>
+
+            <div class="tag-grid">
+              <div class="tag-item">
+                <div class="tag-k">TITLE</div>
+                <div id="metaTitle" class="tag-v tag-v-strong truncate">—</div>
+              </div>
+              <div class="tag-item">
+                <div class="tag-k">ARTIST</div>
+                <div id="metaArtist" class="tag-v truncate">—</div>
+              </div>
+              <div class="tag-item">
+                <div class="tag-k">ALBUM</div>
+                <div id="metaAlbum" class="tag-v truncate">—</div>
+              </div>
+              <div class="tag-triple">
+                <div>
+                  <div class="tag-k">YEAR</div>
+                  <div id="metaYear" class="tag-v truncate">—</div>
+                </div>
+                <div>
+                  <div class="tag-k">TRACK</div>
+                  <div id="metaTrack" class="tag-v truncate">—</div>
+                </div>
+                <div>
+                  <div class="tag-k">BPM / KEY</div>
+                  <div id="metaBpm" class="tag-v truncate">—</div>
+                </div>
+              </div>
+              <div class="tag-wide tag-item">
+                <div class="tag-k">GENRE / COMMENT</div>
+                <div id="metaGenre" class="tag-v tag-v-dim truncate">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bw-border">
+            <div class="card-title card-title-b">STREAM &amp; SIGNAL TELEMETRY</div>
+            <div class="spec-grid">
+              <div class="spec-cell bw-border">
+                <div class="tag-k">SAMPLE RATE</div>
+                <div id="specSampleRate" class="spec-v">—</div>
+              </div>
+              <div class="spec-cell bw-border">
+                <div class="tag-k">CHANNELS</div>
+                <div id="specChannels" class="spec-v">—</div>
+              </div>
+              <div class="spec-cell bw-border">
+                <div class="tag-k">EST. BITRATE</div>
+                <div id="specBitrate" class="spec-v">—</div>
+              </div>
+              <div class="spec-cell bw-border">
+                <div class="tag-k">PEAK / CREST</div>
+                <div id="specDynamics" class="spec-v">—</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Scrubber + Timecode + Transport + Varispeed -->
+    <div class="transport-area">
+
+      <!-- Waveform Overview Scrubber -->
+      <div id="scrubberBox" title="Click/Drag to Seek | Scroll Wheel to Micro-Scrub">
+        <canvas id="overviewCanvas"></canvas>
+        <div id="abRegion" class="hidden"></div>
+        <div id="progressFill"></div>
+        <div id="playheadLine"></div>
+        <div id="hoverCursor" class="hidden">
+          <span id="hoverTimeText">00:00.0</span>
+        </div>
+      </div>
+
+      <!-- Timecode & A/B Loop Bar -->
+      <div class="timebar">
+        <div class="timebar-left">
+          <div><span class="k">POS</span><span id="curTimeText" class="v">00:00.0</span></div>
+          <div><span class="k">REM</span><span id="remTimeText" class="v v-dim">-00:00.0</span></div>
+          <div><span class="k">DUR</span><span id="durTimeText" class="v v-mute">00:00.0</span></div>
+          <div class="hide-sm"><span class="k">EFF</span><span id="effTimeText" class="v v-dim">00:00.0</span></div>
+        </div>
+
+        <div class="ab-controls">
+          <span class="ab-label">A/B:</span>
+          <button id="setABtn" type="button" class="bw-btn b-tiny" title="Set Loop In [I]">IN</button>
+          <button id="setBBtn" type="button" class="bw-btn b-tiny" title="Set Loop Out [O]">OUT</button>
+          <button id="clearABBtn" type="button" class="bw-btn b-tiny" title="Clear A/B Loop [C]">CLR</button>
+          <span id="abStatusText" class="ab-status">-- / --</span>
+        </div>
+      </div>
+
+      <!-- Transport & Gain -->
+      <section class="transport">
+        <div class="t-group">
+          <button id="playBtn" type="button" class="bw-btn b-play" title="Play/Pause [Space]">PLAY</button>
+          <button id="stopBtn" type="button" class="bw-btn b-md" title="Stop &amp; Rewind">STOP</button>
+          <button id="rwBtn" type="button" class="bw-btn b-md2" title="Seek -5s [Left] | Shift: -1s | Ctrl: -15s">-5s</button>
+          <button id="ffBtn" type="button" class="bw-btn b-md2" title="Seek +5s [Right] | Shift: +1s | Ctrl: +15s">+5s</button>
+          <button id="loopBtn" type="button" class="bw-btn b-md is-active" title="Toggle Track Loop [L]">LOOP</button>
+        </div>
+
+        <div class="gain">
+          <button id="muteBtn" type="button" class="bw-btn b-mute" title="Mute [M]">VOL</button>
+          <input id="volSlider" type="range" min="0" max="1" step="0.01" value="0.90" class="bw-slider bw-vol" aria-label="Master Volume" />
+          <span id="volText" class="vol-text">90%</span>
+        </div>
+      </section>
+
+      <!-- Varispeed Engine -->
+      <section class="varispeed">
+
+        <div class="vs-grid">
+          <div class="vs-mode bw-border">
+            <div class="vs-k">ENGINE MODE [P]</div>
+            <div class="vs-mode-btns">
+              <button id="modeTapeBtn" type="button" class="bw-btn b-mode is-active" title="Link Pitch &amp; Speed (Tape)">TAPE</button>
+              <button id="modeStretchBtn" type="button" class="bw-btn b-mode" title="Preserve Pitch (Time-Stretch)">STRETCH</button>
+            </div>
+          </div>
+
+          <div class="vs-box bw-border">
+            <div class="vs-k">RATE MULTIPLIER [- / +]</div>
+            <div id="rateReadout" class="vs-val">1.000x</div>
+          </div>
+
+          <div class="vs-box bw-border">
+            <div class="vs-k">TEMPO RATIO</div>
+            <div id="pctReadout" class="vs-val">100.0%</div>
+          </div>
+
+          <div class="vs-box bw-border">
+            <div class="vs-k">PITCH OFFSET</div>
+            <div id="pitchReadout" class="vs-val">+0.00 st</div>
+          </div>
+        </div>
+
+        <div id="speedDeck" class="bw-border" title="Drag Fader, Scroll Wheel, or Use [- / +] &amp; [[ / ]] Keys">
+          <div class="speed-legend">
+            <span>0.250x (-24st)</span>
+            <span>0.500x (-12st)</span>
+            <button id="resetRateBtn" type="button" class="reset-btn" title="Reset to 1.000x [R / \ / Backspace]">
+              [ 1.000x RESET (R / \) ]
+            </button>
+            <span>1.500x (+7st)</span>
+            <span>2.500x (+15.8st)</span>
+          </div>
+
+          <input id="speedSlider" type="range" min="0.25" max="2.50" step="0.001" value="1.000" class="bw-slider slider-speed" aria-label="Varispeed Fader" />
+
+          <div class="nudge-row">
+            <div class="nudge-group">
+              <button type="button" data-nudge="-0.05" class="nudge-btn bw-btn b-tiny" title="Decrease Speed [ - / [ ]">-.05 [-]</button>
+              <button type="button" data-nudge="-0.01" class="nudge-btn bw-btn b-tiny" title="Fine Decrease [Shift + -]">-.01</button>
+              <button type="button" data-nudge="-0.001" class="nudge-btn bw-btn b-tiny" title="Ultra-Fine Decrease [Alt + -]">-.001</button>
+              <button type="button" data-nudge="0.001" class="nudge-btn bw-btn b-tiny" title="Ultra-Fine Increase [Alt + +]">+.001</button>
+              <button type="button" data-nudge="0.01" class="nudge-btn bw-btn b-tiny" title="Fine Increase [Shift + +]">+.01</button>
+              <button type="button" data-nudge="0.05" class="nudge-btn bw-btn b-tiny" title="Increase Speed [ + / ] ]">+.05 [+]</button>
+            </div>
+
+            <div class="nudge-group">
+              <button type="button" data-semi="-1" class="semi-btn bw-btn b-tiny" title="Down 1 Semitone [PageDown]">-1ST</button>
+              <button type="button" data-semi="1" class="semi-btn bw-btn b-tiny" title="Up 1 Semitone [PageUp]">+1ST</button>
+              <button id="halfSpeedBtn" type="button" class="bw-btn b-tiny" title="Half Speed (÷2)">÷2</button>
+              <button id="doubleSpeedBtn" type="button" class="bw-btn b-tiny" title="Double Speed (×2)">×2</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="presets">
+          <button type="button" data-preset="0.50" class="preset-btn bw-btn b-preset">0.50x</button>
+          <button type="button" data-preset="0.75" class="preset-btn bw-btn b-preset">0.75x</button>
+          <button type="button" data-preset="0.85" class="preset-btn bw-btn b-preset">0.85x</button>
+          <button type="button" data-preset="1.00" class="preset-btn bw-btn b-preset is-active">1.00x</button>
+          <button type="button" data-preset="1.15" class="preset-btn bw-btn b-preset">1.15x</button>
+          <button type="button" data-preset="1.25" class="preset-btn bw-btn b-preset">1.25x</button>
+          <button type="button" data-preset="1.50" class="preset-btn bw-btn b-preset">1.50x</button>
+          <button type="button" data-preset="2.00" class="preset-btn bw-btn b-preset">2.00x</button>
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <!-- Hotkey Strip -->
+  <footer class="hints">
+    <div class="hints-list">
+      <span><strong class="k-white">SPC</strong> PLAY</span>
+      <span><strong class="k-white">←/→</strong> ±5S</span>
+      <span><strong class="k-white">-/+</strong> OR <strong class="k-white">[/]</strong> OR <strong class="k-white">↑/↓</strong> SPEED (SHF FINE)</span>
+      <span><strong class="k-white">R/\</strong> 1.0X</span>
+      <span><strong class="k-white">0-9</strong> JUMP %</span>
+      <span><strong class="k-white">I/O/C</strong> A-B LOOP</span>
+      <span><strong class="k-white">P</strong> TAPE/STRETCH</span>
+      <span><strong class="k-white">T</strong> TAB</span>
+      <span><strong class="k-white">V</strong> VIZ</span>
+    </div>
+    <div id="sysStatus" class="sys-status">IDLE</div>
+  </footer>
+
+</main>
+
+<audio id="audioEl" preload="auto"></audio>
+
+<script src="app.js"></script>
+</body>
+</html>
