@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image Cropper</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #141414; color: #ddd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  #c { display: block; position: fixed; inset: 0; cursor: crosshair; touch-action: none; outline: none; }
+  #file { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<input id="file" type="file" accept="image/*">
+<script>
+(() => {
+'use strict';
+
+/* ─────────────────────────────────────────────────────────────
+   Constants
+   ───────────────────────────────────────────────────────────── */
+const FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const F13  = '13px ' + FONT;
+const F12  = '12px ' + FONT;
+const F14  = '14px ' + FONT;
+
+const K = {
+  topBar:        48,
+  radioX:        16,
+  radioStartY:   68,
+  radioSpacing:  28,
+  radioR:        7,
+  labelOffsetX:  22,
+  labels:        ['Lock Aspect', '1:1 Square', 'Center Crop', 'Save Image'],
+  helpW:         540,
+  helpH:         580,
+  helpPadX:      28,
+  helpPadY:      28,
+  helpLineH:     20,
+  boxes: [
+    { f: 'width',    x: 14,  y: 11, w: 84,  h: 26 },
+    { f: 'height',   x: 106, y: 11, w: 84,  h: 26 },
+    { f: 'filename', x: 198, y: 11, w: 214, h: 26 },
+    { f: 'step',     x: 420, y: 11, w: 56,  h: 26 },
+  ],
+};
+
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+/* ─────────────────────────────────────────────────────────────
+   State
+   ───────────────────────────────────────────────────────────── */
+const S = {
+  img: null,
+  imgW: 0, imgH: 0,
+
+  scale: 1, panX: 0, panY: 0,
+
+  crop: { x: 0, y: 0, w: 0, h: 0 },
+  hasCrop: false,
+  aspect: 1,
+  lockAspect: false,
+  force1to1: false,
+
+  dragMode: 'idle',
+  lastMX: 0, lastMY: 0,
+  cropAnchor: null,
+  hoverHandle: null,
+
+  activeInput: null,
+  inputBuf: '',
+  nudgeStep: 1,
+  outName: 'crop_lossless.png',
+
+  helpPage: 0,
+  toast: '',
+  toastUntil: 0,
+};
+
+/* ─────────────────────────────────────────────────────────────
+   Canvas setup
+   ───────────────────────────────────────────────────────────── */
+const canvas  = document.getElementById('c');
+const ctx     = canvas.getContext('2d', { alpha: false });
+const fileIn  = document.getElementById('file');
+
+let W = 0, H = 0, DPR = 1;
+
+const checkerPat = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = '#333333'; g.fillRect(0, 0, 16, 16);
+  g.fillStyle = '#444444'; g.fillRect(0, 0, 8, 8); g.fillRect(8, 8, 8, 8);
+  return ctx.createPattern(c, 'repeat');
+})();
+
+function resize() {
+  DPR = Math.max(1, window.devicePixelRatio || 1);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width  = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  render();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Coordinate helpers
+   ───────────────────────────────────────────────────────────── */
+const imgToScrX = ix => S.panX + ix * S.scale;
+const imgToScrY = iy => S.panY + iy * S.scale;
+const scrToImgX = sx => (sx - S.panX) / S.scale;
+const scrToImgY = sy => (sy - S.panY) / S.scale;
+
+function mpos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function resetView() {
+  if (S.imgW <= 0 || S.imgH <= 0) { S.scale = 1; S.panX = S.panY = 0; return; }
+  S.scale = Math.min(W / S.imgW, H / S.imgH) * 0.92;
+  S.panX = (W - S.imgW * S.scale) * 0.5;
+  S.panY = (H - S.imgH * S.scale) * 0.5;
+}
+
+function zoomAt(factor, mx, my) {
+  if (!S.img) return;
+  const ix = scrToImgX(mx), iy = scrToImgY(my);
+  S.scale = clamp(S.scale * factor, 0.02, 50);
+  S.panX = mx - ix * S.scale;
+  S.panY = my - iy * S.scale;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Crop geometry
+   ───────────────────────────────────────────────────────────── */
+function cropScreenRect() {
+  const c = S.crop;
+  const x1 = imgToScrX(c.x),            y1 = imgToScrY(c.y);
+  const x2 = imgToScrX(c.x + c.w),      y2 = imgToScrY(c.y + c.h);
+  return {
+    x: Math.min(x1, x2), y: Math.min(y1, y2),
+    w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+  };
+}
+
+function applySizeConstraints(fromWidth = true) {
+  const c = S.crop;
+  if (!S.hasCrop) return;
+
+  if (S.force1to1) {
+    const side = Math.max(1, fromWidth ? c.w : c.h);
+    c.w = side; c.h = side;
+  } else if (S.lockAspect && S.aspect > 0) {
+    if (fromWidth) c.h = c.w / S.aspect;
+    else           c.w = c.h * S.aspect;
+  }
+
+  c.w = clamp(c.w, 1, S.imgW - c.x);
+  c.h = clamp(c.h, 1, S.imgH - c.y);
+  if (c.x + c.w > S.imgW) c.w = S.imgW - c.x;
+  if (c.y + c.h > S.imgH) c.h = S.imgH - c.y;
+}
+
+function clampCropPos() {
+  const c = S.crop;
+  if (c.w > S.imgW) c.w = S.imgW;
+  if (c.h > S.imgH) c.h = S.imgH;
+  c.x = clamp(c.x, 0, Math.max(0, S.imgW - c.w));
+  c.y = clamp(c.y, 0, Math.max(0, S.imgH - c.h));
+}
+
+function finalizeCrop() {
+  const c = S.crop;
+  if (c.w < 1) c.w = 1;
+  if (c.h < 1) c.h = 1;
+  c.x = clamp(c.x, 0, S.imgW);
+  c.y = clamp(c.y, 0, S.imgH);
+  c.w = Math.min(c.w, S.imgW - c.x);
+  c.h = Math.min(c.h, S.imgH - c.y);
+  c.w = Math.max(1, c.w);
+  c.h = Math.max(1, c.h);
+  if (S.lockAspect && c.h > 0) S.aspect = c.w / c.h;
+}
+
+function cropRectInt() {
+  let x = 0, y = 0, w = S.imgW, h = S.imgH;
+  if (S.hasCrop && S.crop.w > 0 && S.crop.h > 0) {
+    x = clamp(Math.round(S.crop.x), 0, S.imgW - 1);
+    y = clamp(Math.round(S.crop.y), 0, S.imgH - 1);
+    w = clamp(Math.round(S.crop.w), 1, S.imgW - x);
+    h = clamp(Math.round(S.crop.h), 1, S.imgH - y);
+  }
+  return { x, y, w, h };
+}
+
+function hitTest(mx, my) {
+  if (!S.hasCrop) return 'create';
+  const c = S.crop;
+  let x1 = imgToScrX(c.x),       y1 = imgToScrY(c.y);
+  let x2 = imgToScrX(c.x + c.w), y2 = imgToScrY(c.y + c.h);
+  if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
+  if (y1 > y2) { const t = y1; y1 = y2; y2 = t; }
+
+  const R = 10;
+  const onL = Math.abs(mx - x1) <= R, onR = Math.abs(mx - x2) <= R;
+  const onT = Math.abs(my - y1) <= R, onB = Math.abs(my - y2) <= R;
+  const inX = mx >= x1 - R && mx <= x2 + R;
+  const inY = my >= y1 - R && my <= y2 + R;
+
+  if (onT && onL) return 'tl';
+  if (onT && onR) return 'tr';
+  if (onB && onL) return 'bl';
+  if (onB && onR) return 'br';
+  if (onT && inX) return 't';
+  if (onB && inX) return 'b';
+  if (onL && inY) return 'l';
+  if (onR && inY) return 'r';
+  if (mx > x1 && mx < x2 && my > y1 && my < y2) return 'move';
+  return 'create';
+}
+
+function hitRadio(mx, my) {
+  for (let i = 0; i < 4; i++) {
+    const cy = K.radioStartY + i * K.radioSpacing;
+    const cx = K.radioX + K.radioR;
+    const dx = mx - cx, dy = my - cy;
+    if (dx * dx + dy * dy <= (K.radioR + 4) * (K.radioR + 4)) return i;
+    if (mx >= K.radioX && mx <= K.radioX + 150 && my >= cy - 11 && my <= cy + 11) return i;
+  }
+  return -1;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Round-rect helper
+   ───────────────────────────────────────────────────────────── */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y,     x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x,     y + h, r);
+  ctx.arcTo(x,     y + h, x,     y,     r);
+  ctx.arcTo(x,     y,     x + w, y,     r);
+  ctx.closePath();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Rendering
+   ───────────────────────────────────────────────────────────── */
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  ctx.fillStyle = '#141414';
+  ctx.fillRect(0, 0, W, H);
+
+  if (S.img) drawImageLayer();
+  else        drawEmptyHint();
+
+  if (S.hasCrop && S.crop.w > 0 && S.crop.h > 0) drawCropOverlay();
+
+  drawRadios();
+  drawTopBar();
+
+  if (S.helpPage) drawHelp();
+  drawToast();
+  drawCornerHint();
+  if (S.img) drawZoomBadge();
+}
+
+function drawImageLayer() {
+  const x0 = imgToScrX(0), y0 = imgToScrY(0);
+  const w  = S.imgW * S.scale, h = S.imgH * S.scale;
+
+  const ix0 = Math.max(0, x0), iy0 = Math.max(0, y0);
+  const ix1 = Math.min(W, x0 + w), iy1 = Math.min(H, y0 + h);
+  if (ix1 > ix0 && iy1 > iy0) {
+    ctx.fillStyle = checkerPat;
+    ctx.fillRect(ix0, iy0, ix1 - ix0, iy1 - iy0);
+  }
+
+  const sx0 = Math.max(0, Math.floor(scrToImgX(0)));
+  const sy0 = Math.max(0, Math.floor(scrToImgY(0)));
+  const sx1 = Math.min(S.imgW, Math.ceil(scrToImgX(W)));
+  const sy1 = Math.min(S.imgH, Math.ceil(scrToImgY(H)));
+  if (sx1 > sx0 && sy1 > sy0) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      S.img,
+      sx0, sy0, sx1 - sx0, sy1 - sy0,
+      imgToScrX(sx0), imgToScrY(sy0),
+      (sx1 - sx0) * S.scale, (sy1 - sy0) * S.scale
+    );
+  }
+}
+
+function drawEmptyHint() {
+  const cx = W / 2, cy = H / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy - 40);
+  ctx.strokeStyle = '#2e2e2e';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 6]);
+  roundRect(-34, -26, 68, 52, 6);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  ctx.fillStyle = '#6a6a6a';
+  ctx.font = F14;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Drop an image here', cx, cy + 34);
+
+  ctx.fillStyle = '#444';
+  ctx.font = F12;
+  ctx.fillText('O to open  ·  Ctrl+V to paste', cx, cy + 58);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawCropOverlay() {
+  const r  = cropScreenRect();
+  const x1 = r.x, y1 = r.y, x2 = r.x + r.w, y2 = r.y + r.h;
+
+  /* dim outside */
+  ctx.fillStyle = 'rgba(0,0,0,0.62)';
+  ctx.fillRect(0, 0, W, y1);
+  ctx.fillRect(0, y2, W, H - y2);
+  ctx.fillRect(0, y1, x1, y2 - y1);
+  ctx.fillRect(x2, y1, W - x2, y2 - y1);
+
+  /* subtle full border */
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(Math.round(x1) + 0.5, Math.round(y1) + 0.5,
+                 Math.round(r.w) - 1, Math.round(r.h) - 1);
+
+  /* hover highlight glow */
+  if (S.hoverHandle && S.hoverHandle !== 'create') {
+    const hx = S.hoverHandle;
+    const px = (hx.includes('l') || hx === 'l') ? x1
+             : (hx.includes('r') || hx === 'r') ? x2
+             : (x1 + x2) / 2;
+    const py = (hx.includes('t') || hx === 't') ? y1
+             : (hx.includes('b') || hx === 'b') ? y2
+             : (y1 + y2) / 2;
+    const grad = ctx.createRadialGradient(px, py, 0, px, py, 26);
+    grad.addColorStop(0, 'rgba(255,255,255,0.18)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(px, py, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* corner brackets */
+  const arm = 16;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'square';
+
+  const bracket = (x, y, dx, dy) => {
+    ctx.beginPath();
+    ctx.moveTo(x + dx * arm, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + dy * arm);
+    ctx.stroke();
+  };
+  bracket(x1, y1,  1,  1);
+  bracket(x2, y1, -1,  1);
+  bracket(x1, y2,  1, -1);
+  bracket(x2, y2, -1, -1);
+
+  /* edge midpoint ticks */
+  const tickLen = 12;
+  ctx.lineWidth = 2;
+  const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+  const tick = (x, y, horiz) => {
+    ctx.beginPath();
+    if (horiz) { ctx.moveTo(x - tickLen / 2, y); ctx.lineTo(x + tickLen / 2, y); }
+    else       { ctx.moveTo(x, y - tickLen / 2); ctx.lineTo(x, y + tickLen / 2); }
+    ctx.stroke();
+  };
+  tick(midX, y1, true);
+  tick(midX, y2, true);
+  tick(x1, midY, false);
+  tick(x2, midY, false);
+
+  /* center crosshair */
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(midX - 5, midY); ctx.lineTo(midX + 5, midY);
+  ctx.moveTo(midX, midY - 5); ctx.lineTo(midX, midY + 5);
+  ctx.stroke();
+
+  /* dimension badge */
+  const label = `${Math.round(S.crop.w)} × ${Math.round(S.crop.h)}`;
+  ctx.font = F12;
+  const tw = ctx.measureText(label).width;
+  const padX = 8, bh = 20;
+  const bw = tw + padX * 2;
+  let bx = midX - bw / 2;
+  let by = y1 - bh - 6;
+  if (by < K.topBar + 6) by = y2 + 6;
+  if (bx < 6) bx = 6;
+  if (bx + bw > W - 6) bx = W - 6 - bw;
+
+  ctx.fillStyle = 'rgba(20,20,20,0.92)';
+  roundRect(bx, by, bw, bh, 4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = '#eaeaea';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawRadios() {
+  const states = [S.lockAspect, S.force1to1, false, false];
+  ctx.lineWidth = 1;
+  ctx.font = F13;
+  ctx.textBaseline = 'middle';
+
+  for (let i = 0; i < 4; i++) {
+    const cy = K.radioStartY + i * K.radioSpacing;
+    const cx = K.radioX + K.radioR;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, K.radioR, 0, Math.PI * 2);
+    ctx.strokeStyle = states[i] ? '#b8b8b8' : '#4a4a4a';
+    ctx.stroke();
+
+    if (states[i]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+
+    ctx.fillStyle = states[i] ? '#eaeaea' : '#7a7a7a';
+    ctx.fillText(K.labels[i], K.radioX + K.labelOffsetX, cy);
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawTopBar() {
+  /* bar background */
+  ctx.fillStyle = '#181818';
+  ctx.fillRect(0, 0, W, K.topBar);
+  ctx.fillStyle = '#282828';
+  ctx.fillRect(0, K.topBar - 1, W, 1);
+
+  /* input boxes */
+  ctx.font = F13;
+  ctx.textBaseline = 'alphabetic';
+
+  for (const b of K.boxes) {
+    const active = S.activeInput === b.f;
+    ctx.fillStyle = active ? '#2e2e2e' : '#212121';
+    roundRect(b.x, b.y, b.w, b.h, 5);
+    ctx.fill();
+    ctx.strokeStyle = active ? '#9a9a9a' : '#363636';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  const wStr = 'W:' + (S.activeInput === 'width'
+    ? S.inputBuf + '_' : String(Math.round(S.crop.w)));
+  const hStr = 'H:' + (S.activeInput === 'height'
+    ? S.inputBuf + '_' : String(Math.round(S.crop.h)));
+
+  let nameDisp = (S.activeInput === 'filename') ? S.inputBuf + '_' : S.outName;
+  if (nameDisp.length > 22) nameDisp = '…' + nameDisp.slice(-21);
+
+  const stepStr = 'S:' + (S.activeInput === 'step'
+    ? S.inputBuf + '_' : String(S.nudgeStep));
+
+  ctx.fillStyle = '#eaeaea';
+  ctx.fillText(wStr,             24,  28);
+  ctx.fillText(hStr,             116, 28);
+  ctx.fillText('Out:' + nameDisp, 208, 28);
+  ctx.fillText(stepStr,          430, 28);
+}
+
+function drawHelp() {
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillRect(0, 0, W, H);
+
+  const dw = K.helpW, dh = K.helpH;
+  const dx = (W - dw) / 2, dy = (H - dh) / 2;
+
+  /* panel */
+  ctx.fillStyle = '#0e0e0e';
+  roundRect(dx, dy, dw, dh, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  /* title */
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '15px ' + FONT;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(S.helpPage === 1 ? 'About' : 'Hotkeys',
+               dx + K.helpPadX, dy + 36);
+
+  /* separator */
+  ctx.fillStyle = '#2a2a2a';
+  ctx.fillRect(dx + K.helpPadX, dy + 46, dw - K.helpPadX * 2, 1);
+
+  /* body */
+  let ty = dy + 70;
+  const tx = dx + K.helpPadX;
+  const keyW = 160;
+
+  const row = (key, desc) => {
+    ctx.font = F12;
+    ctx.fillStyle = '#8a8a8a';
+    ctx.fillText(key, tx, ty);
+    ctx.fillStyle = '#d8d8d8';
+    ctx.fillText(desc, tx + keyW, ty);
+    ty += K.helpLineH;
+  };
+  const section = title => {
+    ty += 8;
+    ctx.font = '11px ' + FONT;
+    ctx.fillStyle = '#5c5c5c';
+    ctx.fillText(title.toUpperCase(), tx, ty);
+    ty += K.helpLineH - 2;
+  };
+  const line = text => {
+    ctx.font = F12;
+    ctx.fillStyle = '#c8c8c8';
+    ctx.fillText(text, tx, ty);
+    ty += K.helpLineH;
+  };
+
+  if (S.helpPage === 1) {
+    line('X Cropper — fast lossless image crop tool');
+    line('Canvas 2D · HTML5 · JavaScript');
+    line('Ported from X11 / GLX / ffmpeg');
+    line('');
+    line('Made with love by @HalanoSiblee');
+    ty += 14;
+    ctx.fillStyle = '#6a6a6a';
+    ctx.font = F12;
+    ctx.fillText('Esc / F1  close', tx, ty);
+  } else {
+    section('Selection');
+    row('Arrows',         'Resize edges');
+    row('Shift + Arrows', 'Shrink edges');
+    row('Ctrl  + Arrows', 'Move crop box');
+    row('+ / -',          'Adjust step size');
+
+    section('View');
+    row('Scroll',         'Zoom around cursor');
+    row('Shift + drag',   'Pan the view');
+    row('R',              'Reset view');
+
+    section('Tools');
+    row('A',              'Toggle aspect lock');
+    row('1',              'Toggle 1:1 square');
+    row('C',              'Center crop');
+
+    section('Actions');
+    row('S / Enter',      'Save crop as PNG');
+    row('Ctrl + C',       'Copy crop to clipboard');
+    row('Ctrl + V',       'Paste image (when empty)');
+    row('Ctrl + N',       'New buffer');
+    row('O / Ctrl + O',   'Open image file');
+    row('Q',              'Quit');
+
+    ty += 6;
+    ctx.fillStyle = '#6a6a6a';
+    ctx.font = F12;
+    ctx.fillText('F1  About   ·   F2  Hotkeys   ·   Esc  close', tx, ty);
+  }
+}
+
+function drawToast() {
+  if (!S.toast) return;
+
+  const now = performance.now();
+  const remaining = S.toastUntil - now;
+  if (remaining <= 0) { S.toast = ''; return; }
+
+  /* fade out in the final 220ms */
+  const alpha = remaining > 220 ? 1 : remaining / 220;
+
+  const tw = S.toast.length * 7.4 + 32;
+  const th = 34;
+  const bx = (W - tw) / 2;
+  const by = H - 56;
+
+  ctx.globalAlpha = alpha;
+
+  ctx.fillStyle = 'rgba(18,18,18,0.94)';
+  roundRect(bx, by, tw, th, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  /* small status dot */
+  ctx.beginPath();
+  ctx.arc(bx + 16, by + th / 2, 3, 0, Math.PI * 2);
+  ctx.fillStyle = '#cfcfcf';
+  ctx.fill();
+
+  ctx.fillStyle = '#eaeaea';
+  ctx.font = F13;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(S.toast, bx + 28, by + th / 2 + 0.5);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = 1;
+}
+
+function drawCornerHint() {
+  ctx.fillStyle = '#444';
+  ctx.font = F12;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('F1 About  ·  F2 Hotkeys', 14, H - 14);
+}
+
+function drawZoomBadge() {
+  const label = Math.round(S.scale * 100) + '%';
+  ctx.font = F12;
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = '#444';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(label, W - 14, H - 14);
+  ctx.textAlign = 'left';
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Toast with smooth fade
+   ───────────────────────────────────────────────────────────── */
+let toastRAF = 0;
+
+function tickToast() {
+  const now = performance.now();
+  if (!S.toast || now > S.toastUntil) {
+    S.toast = '';
+    render();
+    return;
+  }
+  render();
+  toastRAF = requestAnimationFrame(tickToast);
+}
+
+function showToast(msg, ms = 1900) {
+  S.toast = msg;
+  S.toastUntil = performance.now() + ms;
+  cancelAnimationFrame(toastRAF);
+  toastRAF = requestAnimationFrame(tickToast);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Actions
+   ───────────────────────────────────────────────────────────── */
+function toggleLockAspect() {
+  S.lockAspect = !S.lockAspect;
+  if (S.lockAspect && S.hasCrop && S.crop.h > 0) S.aspect = S.crop.w / S.crop.h;
+}
+
+function toggle1to1() {
+  S.force1to1 = !S.force1to1;
+  if (S.force1to1) { S.aspect = 1; applySizeConstraints(true); }
+}
+
+function centerCropBox() {
+  if (!S.hasCrop || S.crop.w <= 0 || S.crop.h <= 0) return;
+  S.crop.x = Math.max(0, (S.imgW - S.crop.w) * 0.5);
+  S.crop.y = Math.max(0, (S.imgH - S.crop.h) * 0.5);
+  S.crop.x = Math.min(S.crop.x, S.imgW - S.crop.w);
+  S.crop.y = Math.min(S.crop.y, S.imgH - S.crop.h);
+}
+
+function newBuffer() {
+  if (S.img && S.img.close) S.img.close();
+  S.img = null; S.imgW = 0; S.imgH = 0;
+  S.hasCrop = false;
+  S.crop = { x: 0, y: 0, w: 0, h: 0 };
+  S.aspect = 1;
+  S.scale = 1; S.panX = S.panY = 0;
+  showToast('Buffer cleared — drop, O, or Ctrl+V');
+  render();
+}
+
+function activateField(f) {
+  S.activeInput = f;
+  if      (f === 'width')    S.inputBuf = String(Math.round(S.crop.w));
+  else if (f === 'height')   S.inputBuf = String(Math.round(S.crop.h));
+  else if (f === 'filename') S.inputBuf = S.outName;
+  else                       S.inputBuf = String(S.nudgeStep);
+  render();
+}
+
+function clearField(f) {
+  if (f === 'width' && S.hasCrop)  { S.crop.w = 1; applySizeConstraints(true); }
+  else if (f === 'height' && S.hasCrop) { S.crop.h = 1; applySizeConstraints(false); }
+  else if (f === 'filename') S.outName = '';
+  else if (f === 'step') S.nudgeStep = 1;
+  S.activeInput = null;
+  S.inputBuf = '';
+  render();
+}
+
+function applyInputBuffer() {
+  const f = S.activeInput;
+  if (!f) return;
+
+  if (f === 'filename') { S.outName = S.inputBuf; return; }
+
+  if (S.inputBuf === '') {
+    if (f === 'step') S.nudgeStep = 1;
+    return;
+  }
+  const val = parseInt(S.inputBuf, 10);
+  if (!isFinite(val)) return;
+
+  if (f === 'width' && S.hasCrop) {
+    S.crop.w = clamp(val, 1, S.imgW - S.crop.x);
+    applySizeConstraints(true);
+  } else if (f === 'height' && S.hasCrop) {
+    S.crop.h = clamp(val, 1, S.imgH - S.crop.y);
+    applySizeConstraints(false);
+  } else if (f === 'step') {
+    S.nudgeStep = clamp(val, 1, 9999);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Image loading
+   ───────────────────────────────────────────────────────────── */
+async function loadBlob(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    if (S.img && S.img.close) S.img.close();
+    S.img = bmp;
+    S.imgW = bmp.width;
+    S.imgH = bmp.height;
+    S.hasCrop = false;
+    S.crop = { x: 0, y: 0, w: 0, h: 0 };
+    S.aspect = 1;
+    resetView();
+    showToast(`Loaded ${S.imgW} × ${S.imgH}`);
+    render();
+  } catch (err) {
+    console.error(err);
+    showToast('Decode failed');
+  }
+}
+
+function openPicker() { fileIn.click(); }
+
+fileIn.addEventListener('change', () => {
+  const f = fileIn.files && fileIn.files[0];
+  if (f) loadBlob(f);
+  fileIn.value = '';
+});
+
+['dragenter', 'dragover'].forEach(t =>
+  window.addEventListener(t, e => { e.preventDefault(); }));
+
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadBlob(f);
+});
+
+window.addEventListener('paste', e => {
+  if (S.img) {
+    showToast('Buffer not empty — Ctrl+N to clear');
+    return;
+  }
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      const blob = it.getAsFile();
+      if (blob) { e.preventDefault(); loadBlob(blob); return; }
+    }
+  }
+});
+
+/* ─────────────────────────────────────────────────────────────
+   Export / Clipboard
+   ───────────────────────────────────────────────────────────── */
+function exportLosslessPNG() {
+  if (!S.img) { showToast('No image loaded'); return; }
+  doExport();
+}
+
+function doExport() {
+  if (!S.img) return;
+
+  const r = cropRectInt();
+  const oc = document.createElement('canvas');
+  oc.width = r.w;
+  oc.height = r.h;
+  const g = oc.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, r.w, r.h);
+  g.drawImage(S.img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+
+  oc.toBlob(blob => {
+    if (!blob) { showToast('PNG encode failed'); return; }
+    const name = (S.outName || 'crop_lossless.png').trim() || 'crop_lossless.png';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(`Saved ${r.w} × ${r.h}  →  ${name}`, 2400);
+  }, 'image/png');
+}
+
+async function clipboardCopy() {
+  if (!S.img) { showToast('Nothing to copy'); return; }
+
+  const r = cropRectInt();
+  const oc = document.createElement('canvas');
+  oc.width = r.w;
+  oc.height = r.h;
+  const g = oc.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, r.w, r.h);
+  g.drawImage(S.img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+
+  oc.toBlob(async blob => {
+    if (!blob) { showToast('PNG encode failed'); return; }
+    try {
+      if (!navigator.clipboard || !window.ClipboardItem) throw new Error('unsupported');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showToast(`Copied ${r.w} × ${r.h}`);
+    } catch (err) {
+      console.error(err);
+      showToast('Clipboard write blocked (needs HTTPS/localhost)');
+    }
+  }, 'image/png');
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Pointer interaction
+   ───────────────────────────────────────────────────────────── */
+const CURSOR_MAP = {
+  tl: 'nwse-resize', br: 'nwse-resize',
+  tr: 'nesw-resize', bl: 'nesw-resize',
+  t: 'ns-resize',    b: 'ns-resize',
+  l: 'ew-resize',    r: 'ew-resize',
+  move: 'move',      create: 'crosshair',
+};
+
+function updateCursor(mx, my) {
+  if (!S.img) { canvas.style.cursor = 'default'; return; }
+  canvas.style.cursor = CURSOR_MAP[hitTest(mx, my)] || 'crosshair';
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const { x: mx, y: my } = mpos(e);
+  S.lastMX = mx; S.lastMY = my;
+
+  if (S.helpPage) { S.helpPage = 0; render(); return; }
+
+  /* radios */
+  const rid = hitRadio(mx, my);
+  if (rid >= 0) {
+    if      (rid === 0) toggleLockAspect();
+    else if (rid === 1) toggle1to1();
+    else if (rid === 2) centerCropBox();
+    else if (rid === 3) exportLosslessPNG();
+    render();
+    return;
+  }
+
+  /* text boxes */
+  if (my >= 10 && my <= 38) {
+    let hit = null;
+    if      (mx >= 14  && mx <= 98)  hit = 'width';
+    else if (mx >= 106 && mx <= 190) hit = 'height';
+    else if (mx >= 198 && mx <= 412) hit = 'filename';
+    else if (mx >= 420 && mx <= 476) hit = 'step';
+
+    if (hit) {
+      if (e.button === 2) { clearField(hit); return; }
+      if (e.button === 0) { activateField(hit); return; }
+    }
+  }
+  S.activeInput = null;
+
+  /* pan or crop drag */
+  if (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey)) {
+    S.dragMode = 'pan';
+    canvas.setPointerCapture(e.pointerId);
+  } else if (e.button === 0) {
+    if (!S.img) { openPicker(); return; }
+
+    const hit = hitTest(mx, my);
+    S.dragMode = hit;
+
+    if (hit === 'create') {
+      const ix = clamp(scrToImgX(mx), 0, S.imgW);
+      const iy = clamp(scrToImgY(my), 0, S.imgH);
+      S.crop = { x: ix, y: iy, w: 0, h: 0 };
+      S.cropAnchor = { x: ix, y: iy };
+      S.hasCrop = true;
+    }
+    canvas.setPointerCapture(e.pointerId);
+  }
+  render();
+});
+
+canvas.addEventListener('pointermove', e => {
+  const { x: mx, y: my } = mpos(e);
+
+  if (S.dragMode === 'idle') {
+    updateCursor(mx, my);
+    const hover = S.img ? hitTest(mx, my) : null;
+    if (hover !== S.hoverHandle) { S.hoverHandle = hover; render(); }
+    return;
+  }
+
+  const dx = mx - S.lastMX;
+  const dy = my - S.lastMY;
+  const idx = dx / S.scale;
+  const idy = dy / S.scale;
+  const c = S.crop;
+
+  if (S.dragMode === 'pan') {
+    S.panX += dx;
+    S.panY += dy;
+  } else if (S.dragMode === 'move') {
+    c.x = clamp(c.x + idx, 0, S.imgW - c.w);
+    c.y = clamp(c.y + idy, 0, S.imgH - c.h);
+  } else if (S.dragMode === 'create') {
+    const cx = clamp(scrToImgX(mx), 0, S.imgW);
+    const cy = clamp(scrToImgY(my), 0, S.imgH);
+    const a  = S.cropAnchor;
+
+    let w = cx - a.x;
+    let h = cy - a.y;
+
+    if (S.force1to1) {
+      const s = Math.max(Math.abs(w), Math.abs(h));
+      w = (w < 0 ? -s : s);
+      h = (h < 0 ? -s : s);
+    } else if (S.lockAspect && S.aspect > 0) {
+      h = w / S.aspect;
+    }
+
+    S.crop.x = Math.max(0, Math.min(a.x, a.x + w));
+    S.crop.y = Math.max(0, Math.min(a.y, a.y + h));
+    S.crop.w = Math.min(Math.abs(w), S.imgW - S.crop.x);
+    S.crop.h = Math.min(Math.abs(h), S.imgH - S.crop.y);
+  } else {
+    switch (S.dragMode) {
+      case 'tl': c.x += idx; c.w -= idx; c.y += idy; c.h -= idy; applySizeConstraints(true);  break;
+      case 'tr': c.w += idx; c.y += idy; c.h -= idy;             applySizeConstraints(true);  break;
+      case 'bl': c.x += idx; c.w -= idx; c.h += idy;             applySizeConstraints(true);  break;
+      case 'br': c.w += idx; c.h += idy;                         applySizeConstraints(true);  break;
+      case 't':  c.y += idy; c.h -= idy;                         applySizeConstraints(false); break;
+      case 'b':  c.h += idy;                                     applySizeConstraints(false); break;
+      case 'l':  c.x += idx; c.w -= idx;                         applySizeConstraints(true);  break;
+      case 'r':  c.w += idx;                                     applySizeConstraints(true);  break;
+    }
+    clampCropPos();
+  }
+
+  S.lastMX = mx;
+  S.lastMY = my;
+  render();
+});
+
+function endDrag(e) {
+  if (S.dragMode === 'idle') return;
+  if (S.dragMode !== 'pan' && S.hasCrop) finalizeCrop();
+  S.dragMode = 'idle';
+  S.cropAnchor = null;
+  try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  render();
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => {
+  if (S.hoverHandle) { S.hoverHandle = null; render(); }
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!S.img) return;
+  const { x: mx, y: my } = mpos(e);
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  zoomAt(factor, mx, my);
+  render();
+}, { passive: false });
+
+/* ─────────────────────────────────────────────────────────────
+   Keyboard
+   ───────────────────────────────────────────────────────────── */
+window.addEventListener('keydown', e => {
+  const ctrl  = e.ctrlKey || e.metaKey;
+  const shift = e.shiftKey;
+  const key   = e.key;
+
+  /* ---- text input mode ---- */
+  if (S.activeInput) {
+    if (key === 'Enter' || key === 'Escape' || key === 'Tab') {
+      S.activeInput = null;
+      e.preventDefault();
+      render();
+      return;
+    }
+    if (key === 'Backspace') {
+      S.inputBuf = S.inputBuf.slice(0, -1);
+      applyInputBuffer();
+      e.preventDefault();
+      render();
+      return;
+    }
+    if (key.length === 1 && !ctrl && !e.altKey) {
+      if (S.activeInput === 'filename') {
+        const code = key.charCodeAt(0);
+        if (code >= 32 && code <= 126 && S.inputBuf.length < 200) S.inputBuf += key;
+      } else {
+        if (key >= '0' && key <= '9' && S.inputBuf.length < 5) S.inputBuf += key;
+      }
+      applyInputBuffer();
+      e.preventDefault();
+      render();
+      return;
+    }
+    if (!ctrl) { e.preventDefault(); return; }
+  }
+
+  /* ---- help modal ---- */
+  if (S.helpPage) {
+    if (key === 'F1') { S.helpPage = (S.helpPage === 1) ? 0 : 1; e.preventDefault(); render(); return; }
+    if (key === 'F2') { S.helpPage = (S.helpPage === 2) ? 0 : 2; e.preventDefault(); render(); return; }
+    if (key === 'Escape' || key === 'Enter' || key === ' ') { S.helpPage = 0; e.preventDefault(); render(); return; }
+    e.preventDefault();
+    return;
+  }
+
+  /* ---- ctrl shortcuts ---- */
+  if (ctrl && (key === 's' || key === 'S')) { exportLosslessPNG(); e.preventDefault(); return; }
+  if (ctrl && (key === 'o' || key === 'O')) { openPicker();        e.preventDefault(); return; }
+  if (ctrl && (key === 'c' || key === 'C')) { clipboardCopy();     e.preventDefault(); return; }
+  if (ctrl && (key === 'n' || key === 'N')) { newBuffer();         e.preventDefault(); return; }
+  if (ctrl && (key === 'v' || key === 'V')) { e.preventDefault(); return; }
+
+  /* ---- arrows ---- */
+  if (S.hasCrop && (key === 'ArrowLeft' || key === 'ArrowRight' ||
+                    key === 'ArrowUp'   || key === 'ArrowDown')) {
+    const s = S.nudgeStep;
+    const c = S.crop;
+
+    if (ctrl) {
+      let dx = 0, dy = 0;
+      if (key === 'ArrowLeft')  dx = -s;
+      if (key === 'ArrowRight') dx =  s;
+      if (key === 'ArrowUp')    dy = -s;
+      if (key === 'ArrowDown')  dy =  s;
+      c.x = clamp(c.x + dx, 0, S.imgW - c.w);
+      c.y = clamp(c.y + dy, 0, S.imgH - c.h);
+    } else {
+      const dir = shift ? -s : s;
+      if      (key === 'ArrowRight') c.w += dir;
+      else if (key === 'ArrowLeft')  { c.x -= dir; c.w += dir; }
+      else if (key === 'ArrowDown')  c.h += dir;
+      else if (key === 'ArrowUp')    { c.y -= dir; c.h += dir; }
+
+      if (c.w < 1) { c.x += c.w - 1; c.w = 1; }
+      if (c.h < 1) { c.y += c.h - 1; c.h = 1; }
+      c.x = clamp(c.x, 0, S.imgW - 1);
+      c.y = clamp(c.y, 0, S.imgH - 1);
+      c.w = clamp(c.w, 1, S.imgW - c.x);
+      c.h = clamp(c.h, 1, S.imgH - c.y);
+
+      if (S.force1to1 || S.lockAspect)
+        applySizeConstraints(key === 'ArrowLeft' || key === 'ArrowRight');
+    }
+    render();
+    e.preventDefault();
+    return;
+  }
+
+  if (ctrl) return;
+
+  /* ---- plain keys ---- */
+  switch (key) {
+    case 'a': case 'A': toggleLockAspect(); render(); e.preventDefault(); return;
+    case '1':           toggle1to1();       render(); e.preventDefault(); return;
+    case 'c': case 'C': centerCropBox();    render(); e.preventDefault(); return;
+    case 'r': case 'R': resetView();        render(); e.preventDefault(); return;
+    case 'o': case 'O': openPicker();       e.preventDefault(); return;
+    case 'q': case 'Q': showToast('Close the tab to quit'); e.preventDefault(); return;
+    case 's': case 'S': case 'Enter': exportLosslessPNG();  e.preventDefault(); return;
+    case '+': case '=': S.nudgeStep = Math.min(9999, S.nudgeStep + 1); render(); e.preventDefault(); return;
+    case '-': case '_': S.nudgeStep = Math.max(1,    S.nudgeStep - 1); render(); e.preventDefault(); return;
+    case 'F1': S.helpPage = (S.helpPage === 1) ? 0 : 1; render(); e.preventDefault(); return;
+    case 'F2': S.helpPage = (S.helpPage === 2) ? 0 : 2; render(); e.preventDefault(); return;
+    case 'Escape': showToast('Close the tab to quit'); e.preventDefault(); return;
+  }
+});
+
+/* ─────────────────────────────────────────────────────────────
+   Boot
+   ───────────────────────────────────────────────────────────── */
+window.addEventListener('resize', resize);
+resize();
+render();
+
+})();
+</script>
+</body>
+</html>
