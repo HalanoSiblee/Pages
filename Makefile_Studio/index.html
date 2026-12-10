@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Makefile Studio</title>
+<style>
+:root{
+  --bg:#000;--panel:#050505;--panel-2:#0a0a0a;--panel-3:#0f0f0f;
+  --border:#151515;--border-2:#1f1f1f;--border-3:#2a2a2a;
+  --text:#d8d8d8;--text-dim:#888;--text-dimmer:#555;
+  --accent:#fff;--accent-bg:#1a1a1a;
+  --gutter:#050505;--gutter-text:#3a3a3a;
+  --sel:rgba(255,255,255,.10);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;width:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:'Inter','Segoe UI',system-ui,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+.studio{display:grid;grid-template-rows:44px 1fr 48px;height:100vh;width:100vw}
+.top-bar{display:flex;align-items:center;justify-content:space-between;
+  padding:0 1rem;background:var(--panel);border-bottom:1px solid var(--border);gap:1rem}
+.logo{font-size:.9rem;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
+.logo span{font-weight:300;color:var(--text-dim);font-size:.8rem}
+.tabs{display:flex;gap:2px;flex:1;justify-content:center}
+.tab{background:transparent;border:1px solid transparent;color:var(--text-dim);
+  padding:.3rem .85rem;border-radius:6px;font-size:.72rem;cursor:pointer;
+  font-family:'SF Mono','Fira Code',monospace;transition:all .12s;white-space:nowrap}
+.tab:hover{color:var(--text);background:var(--panel-2)}
+.tab.active{background:var(--accent-bg);color:#fff;border-color:var(--border-2)}
+.top-right{display:flex;align-items:center;gap:.5rem}
+.badge{font-family:'SF Mono',monospace;font-size:.65rem;color:var(--text-dim);
+  padding:.2rem .6rem;border:1px solid var(--border-2);border-radius:20px;white-space:nowrap}
+.main{display:grid;grid-template-columns:290px 1fr 330px;min-height:0;overflow:hidden}
+.panel{background:var(--panel);overflow-y:auto;overflow-x:hidden;padding:.5rem 1rem 1rem}
+.panel-left{border-right:1px solid var(--border)}
+.panel-right{border-left:1px solid var(--border)}
+.panel::-webkit-scrollbar{width:8px}
+.panel::-webkit-scrollbar-track{background:var(--panel)}
+.panel::-webkit-scrollbar-thumb{background:#1f1f1f;border-radius:4px}
+.panel::-webkit-scrollbar-thumb:hover{background:#333}
+details{border-bottom:1px solid var(--border)}
+summary{padding:.7rem 0;cursor:pointer;font-size:.68rem;font-weight:500;
+  text-transform:uppercase;letter-spacing:.08em;color:#999;list-style:none;
+  user-select:none;display:flex;align-items:center;gap:.4rem;transition:color .12s}
+summary:hover{color:#ccc}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'▸';display:inline-block;width:.9em;font-size:.7rem;
+  color:#555;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg);color:#888}
+details[open]>summary{color:#ddd}
+details .content{padding-bottom:.9rem}
+.field{display:flex;flex-direction:column;gap:.28rem;margin-bottom:.65rem}
+.field:last-child{margin-bottom:0}
+.field label{font-size:.7rem;font-weight:450;color:#aaa;display:flex;justify-content:space-between;align-items:baseline}
+.field label .hint{font-weight:300;color:#555;font-size:.6rem;font-family:'SF Mono',monospace}
+input[type=text],select,textarea{width:100%;padding:.42rem .6rem;
+  font-family:'SF Mono','Fira Code','Cascadia Code',monospace;font-size:.72rem;
+  background:#000;border:1px solid var(--border-2);border-radius:5px;
+  outline:none;color:#e0e0e0;transition:border-color .12s}
+input[type=text]:focus,select:focus,textarea:focus{border-color:#444;
+  box-shadow:0 0 0 2px rgba(255,255,255,.03)}
+input[type=text]::placeholder{color:#333}
+select{cursor:pointer}
+textarea#explicitSources{resize:vertical;min-height:52px;font-size:.7rem;line-height:1.4}
+.radio-row{display:flex;gap:.4rem;margin:.1rem 0}
+.radio-row .rdo{flex:1;display:flex;align-items:center;justify-content:center;
+  gap:.35rem;padding:.35rem .4rem;background:#000;border:1px solid var(--border-2);
+  border-radius:5px;cursor:pointer;font-size:.68rem;color:var(--text-dim);
+  font-family:'SF Mono',monospace;transition:all .12s;user-select:none}
+.radio-row .rdo:hover{border-color:#333;color:var(--text)}
+.radio-row .rdo input{display:none}
+.radio-row .rdo.checked{background:var(--accent-bg);color:#fff;border-color:#444}
+.cb{display:flex;align-items:flex-start;gap:.5rem;padding:.3rem .4rem;
+  border-radius:4px;cursor:pointer;transition:background .1s}
+.cb:hover{background:#0f0f0f}
+.cb input[type=checkbox]{margin-top:.15rem;accent-color:#fff;width:.85rem;
+  height:.85rem;flex-shrink:0;cursor:pointer}
+.cb .cb-body{display:flex;flex-direction:column;gap:.05rem;line-height:1.3;min-width:0}
+.cb .cb-name{font-family:'SF Mono','Fira Code',monospace;font-size:.7rem;color:#ddd;font-weight:450}
+.cb .cb-desc{font-size:.6rem;color:#666;font-weight:350}
+.cb-grid{display:grid;grid-template-columns:1fr 1fr;gap:.15rem .5rem}
+.cb-grid .cb{padding:.25rem .3rem}
+.cb-grid .cb-name{font-size:.66rem}
+.note{font-size:.6rem;color:#777;font-family:'SF Mono',monospace;padding:.3rem .4rem;
+  border-left:2px solid #222;background:#050505;margin:.3rem 0 .5rem;line-height:1.4}
+.editor-area{background:#000;display:flex;flex-direction:column;min-width:0;min-height:0}
+.editor-head{display:flex;align-items:center;justify-content:space-between;
+  padding:0 .8rem;height:34px;background:var(--panel-2);border-bottom:1px solid var(--border);flex-shrink:0}
+.editor-head .file-name{font-family:'SF Mono',monospace;font-size:.68rem;color:var(--text-dim);
+  display:flex;align-items:center;gap:.4rem}
+.editor-head .file-name::before{content:'';width:6px;height:6px;border-radius:50%;background:#3a8f5a;display:inline-block}
+.editor-head .file-name.detached::before{background:#b88400}
+.editor-actions{display:flex;gap:.4rem;align-items:center}
+.editor-wrapper{flex:1;display:flex;min-height:0;position:relative;background:#000}
+.gutter{width:46px;flex-shrink:0;overflow:hidden;background:var(--gutter);
+  border-right:1px solid var(--border);user-select:none;pointer-events:none}
+.gutter-inner{padding:1rem .5rem 1rem 0;font-family:'SF Mono','Fira Code','Cascadia Code',monospace;
+  font-size:.75rem;line-height:1.55;text-align:right;white-space:pre;color:var(--gutter-text)}
+.code-area{flex:1;position:relative;min-width:0;overflow:hidden}
+.highlight-layer{position:absolute;inset:1rem;padding:0;margin:0;overflow:hidden;
+  font-family:'SF Mono','Fira Code','Cascadia Code','Consolas',monospace;
+  font-size:.78rem;line-height:1.55;white-space:pre;pointer-events:none;background:#000;
+  color:#e0e0e0;tab-size:4;z-index:0}
+.highlight-layer code{font-family:inherit;display:block;white-space:pre}
+#code-editor{position:absolute;inset:1rem;width:auto;height:auto;padding:0;border:none;
+  outline:none;resize:none;font-family:'SF Mono','Fira Code','Cascadia Code','Consolas',monospace;
+  font-size:.78rem;line-height:1.55;background:transparent;color:transparent;
+  caret-color:#fff;white-space:pre;overflow:auto;tab-size:4;margin:0;z-index:1}
+#code-editor::selection{background:var(--sel);color:transparent}
+#code-editor::-webkit-scrollbar{width:8px;height:8px}
+#code-editor::-webkit-scrollbar-track{background:#050505}
+#code-editor::-webkit-scrollbar-thumb{background:#222;border-radius:4px}
+#code-editor::-webkit-scrollbar-thumb:hover{background:#333}
+.tok-comment{color:#555;font-style:italic}
+.tok-target{color:#6cb4ee;font-weight:500}
+.tok-variable{color:#d4d4d4;font-weight:500}
+.tok-assign{color:#b48ead}
+.tok-string{color:#a3be8c}
+.tok-command{color:#e0a96d}
+.tok-punctuation{color:#777}
+.tok-include{color:#d08770}
+.tok-function{color:#81a1c1}
+.tok-keyword{color:#b48ead;font-weight:500}
+.tok-special{color:#b48ead;font-weight:500}
+.tok-directive{color:#d08770}
+.tok-number{color:#d4a373}
+.bottom{background:var(--panel);border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;padding:0 1rem;font-size:.7rem}
+.bottom-left,.bottom-right{display:flex;align-items:center;gap:1rem}
+.status{display:flex;align-items:center;gap:.35rem;color:var(--text-dim)}
+.status .dot{width:6px;height:6px;border-radius:50%;background:#3a8f5a}
+.status .dot.detached{background:#b88400}
+.count{font-family:'SF Mono',monospace;color:var(--text-dimmer);font-size:.65rem}
+.btn{background:var(--panel-2);border:1px solid var(--border-2);
+  padding:.32rem .8rem;border-radius:5px;font-size:.7rem;font-weight:500;
+  color:var(--text);cursor:pointer;transition:all .12s;font-family:'Inter',sans-serif;
+  display:inline-flex;align-items:center;gap:.35rem;letter-spacing:.01em;white-space:nowrap}
+.btn:hover{background:var(--border);border-color:#333;color:#fff}
+.btn-primary{background:#fff;border-color:#fff;color:#000;font-weight:550}
+.btn-primary:hover{background:#e0e0e0;border-color:#e0e0e0}
+.btn-sm{padding:.22rem .6rem;font-size:.65rem}
+.btn.active{background:var(--accent-bg);border-color:#444;color:#fff}
+</style>
+</head>
+<body>
+<div class="studio">
+
+  <div class="top-bar">
+    <div class="logo">Makefile <span>Studio</span></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="makefile">Makefile</button>
+      <button class="tab" data-tab="cmake">CMakeLists.txt</button>
+      <button class="tab" data-tab="meson">meson.build</button>
+    </nav>
+    <div class="top-right">
+      <span class="badge" id="modeBadge">C · gcc</span>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <aside class="panel panel-left">
+      <details open>
+        <summary>Language</summary>
+        <div class="content">
+          <div class="radio-row" id="langRow">
+            <label class="rdo checked"><input type="radio" name="lang" value="c" checked>C</label>
+            <label class="rdo"><input type="radio" name="lang" value="cpp">C++</label>
+            <label class="rdo"><input type="radio" name="lang" value="mixed">Mixed</label>
+          </div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Project</summary>
+        <div class="content">
+          <div class="field">
+            <label>Target <span class="hint">executable</span></label>
+            <input type="text" id="targetName" value="app">
+          </div>
+          <div class="field">
+            <label>Source dir <span class="hint">empty = .</span></label>
+            <input type="text" id="srcDir" placeholder=". (current)">
+          </div>
+          <div class="field">
+            <label>Object dir</label>
+            <input type="text" id="objDir" value="build">
+          </div>
+          <div class="field">
+            <label>Binary dir <span class="hint">install uses</span></label>
+            <input type="text" id="binDir" value="bin">
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Compiler</summary>
+        <div class="content">
+          <div class="field">
+            <label>Preset</label>
+            <select id="compilerPreset">
+              <option value="gcc">GCC (gcc / g++)</option>
+              <option value="clang">Clang (clang / clang++)</option>
+              <option value="arm">ARM cross (arm-none-eabi)</option>
+              <option value="aarch64">AArch64 cross</option>
+              <option value="musl">musl (musl-gcc)</option>
+              <option value="zig">zig cc</option>
+              <option value="tcc">TCC (tcc)</option>
+              <option value="custom">Custom…</option>
+            </select>
+          </div>
+          <div id="customCompilerFields" style="display:none">
+            <div class="field">
+              <label>CC</label>
+              <input type="text" id="customCC" placeholder="gcc">
+            </div>
+            <div class="field">
+              <label>CXX</label>
+              <input type="text" id="customCXX" placeholder="g++">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>CPU &amp; Optimization</summary>
+        <div class="content">
+          <div class="field">
+            <label>-march <span class="hint">native, x86-64-v3…</span></label>
+            <input type="text" id="cpuArch" placeholder="native">
+          </div>
+          <div class="field">
+            <label>-mtune <span class="hint">native, generic…</span></label>
+            <input type="text" id="cpuTune" placeholder="native">
+          </div>
+          <div class="field">
+            <label>-mcpu <span class="hint">ARM / RISC-V only</span></label>
+            <input type="text" id="cpuModel" placeholder="cortex-a72">
+          </div>
+          <div class="field">
+            <label>Bitness</label>
+            <select id="bitness">
+              <option value="default">default</option>
+              <option value="-m32">32-bit (-m32)</option>
+              <option value="-m64">64-bit (-m64)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>LTO <span class="hint">link-time opt</span></label>
+            <select id="ltoMode">
+              <option value="off">off</option>
+              <option value="-flto">-flto (default parallel)</option>
+              <option value="-flto=auto">-flto=auto (auto parallel)</option>
+              <option value="-flto=jobserver">-flto=jobserver (make -j aware)</option>
+              <option value="-flto=thin">-flto=thin (clang only)</option>
+              <option value="-ffat-lto-objects">-ffat-lto-objects (GCC compat)</option>
+            </select>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Source discovery</summary>
+        <div class="content">
+          <div class="field">
+            <label>Mode</label>
+            <select id="sourceMode">
+              <option value="flat">Flat (wildcard)</option>
+              <option value="find">Recursive (shell find)</option>
+              <option value="portable">Recursive (portable)</option>
+              <option value="explicit">Explicit list</option>
+            </select>
+          </div>
+          <div class="field" id="explicitWrap" style="display:none">
+            <label>Files <span class="hint">space-separated</span></label>
+            <textarea id="explicitSources" placeholder="src/main.c src/util.c"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Build modes</summary>
+        <div class="content">
+          <label class="cb"><input type="checkbox" id="modeDebug" checked>
+            <div class="cb-body"><span class="cb-name">debug</span><span class="cb-desc">-O0 -g3 -DDEBUG</span></div></label>
+          <label class="cb"><input type="checkbox" id="modeRelease" checked>
+            <div class="cb-body"><span class="cb-name">release</span><span class="cb-desc">-O2 -DNDEBUG (default)</span></div></label>
+          <label class="cb"><input type="checkbox" id="modeProfile">
+            <div class="cb-body"><span class="cb-name">profile</span><span class="cb-desc">-O2 -g -pg</span></div></label>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Acceleration</summary>
+        <div class="content">
+          <label class="cb"><input type="checkbox" id="incrementalBuild" checked>
+            <div class="cb-body"><span class="cb-name">Incremental build</span><span class="cb-desc">dep tracking (-MMD -MP)</span></div></label>
+          <div class="note" id="incrNote"></div>
+          <div class="field">
+            <label>Compiler cache</label>
+            <select id="accelMode">
+              <option value="none">none</option>
+              <option value="ccache">ccache</option>
+              <option value="sccache">sccache (rust-based)</option>
+            </select>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Integration</summary>
+        <div class="content">
+          <div class="field">
+            <label>pkg-config <span class="hint">space-separated</span></label>
+            <input type="text" id="pkgConfig" placeholder="gtk+-3.0 libcurl">
+          </div>
+          <div class="field">
+            <label>Include paths <span class="hint">CPPFLAGS -I</span></label>
+            <input type="text" id="includes" placeholder="-Iinclude">
+          </div>
+          <div class="field">
+            <label>Library paths <span class="hint">LDFLAGS -L</span></label>
+            <input type="text" id="libPaths" placeholder="-L/usr/local/lib">
+          </div>
+          <div class="field">
+            <label>Libraries <span class="hint">LDLIBS -l</span></label>
+            <input type="text" id="libs" placeholder="-lm -lpthread">
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Features</summary>
+        <div class="content">
+          <label class="cb"><input type="checkbox" id="featInstall" checked>
+            <div class="cb-body"><span class="cb-name">Install / uninstall</span><span class="cb-desc">PREFIX, DESTDIR</span></div></label>
+          <label class="cb"><input type="checkbox" id="featHelp" checked>
+            <div class="cb-body"><span class="cb-name">Help target</span><span class="cb-desc">`make help`</span></div></label>
+          <label class="cb"><input type="checkbox" id="featRun" checked>
+            <div class="cb-body"><span class="cb-name">Run target</span><span class="cb-desc">`make run`</span></div></label>
+          <label class="cb"><input type="checkbox" id="featRebuild">
+            <div class="cb-body"><span class="cb-name">Rebuild target</span><span class="cb-desc">`make rebuild` (clean + all)</span></div></label>
+        </div>
+      </details>
+
+    </aside>
+
+    <main class="editor-area">
+      <div class="editor-head">
+        <span class="file-name" id="fileName">Makefile</span>
+        <div class="editor-actions">
+          <button class="btn btn-sm" id="detachBtn" title="Auto-regenerate from options">🔒 Auto</button>
+        </div>
+      </div>
+      <div class="editor-wrapper">
+        <div class="gutter"><div class="gutter-inner" id="gutterInner"></div></div>
+        <div class="code-area">
+          <pre class="highlight-layer"><code id="highlightCode"></code></pre>
+          <textarea id="code-editor" spellcheck="false" wrap="off"></textarea>
+        </div>
+      </div>
+    </main>
+
+    <aside class="panel panel-right" id="rightPanel"></aside>
+
+  </div>
+
+  <div class="bottom">
+    <div class="bottom-left">
+      <span class="status"><span class="dot" id="statusDot"></span><span id="statusText">auto</span></span>
+      <span class="count" id="flagCount">0 flags</span>
+    </div>
+    <div class="bottom-right">
+      <button class="btn" id="copyBtn">📋 Copy</button>
+      <button class="btn btn-primary" id="downloadBtn">↓ Download</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ================================================================
+// COMPILER PRESETS
+// ================================================================
+const PRESETS = {
+  gcc:    { cc:'gcc',                cxx:'g++',                label:'gcc' },
+  clang:  { cc:'clang',              cxx:'clang++',            label:'clang' },
+  arm:    { cc:'arm-none-eabi-gcc',  cxx:'arm-none-eabi-g++',  label:'arm-none-eabi' },
+  aarch64:{ cc:'aarch64-linux-gnu-gcc', cxx:'aarch64-linux-gnu-g++', label:'aarch64' },
+  musl:   { cc:'musl-gcc',           cxx:'musl-g++',           label:'musl' },
+  zig:    { cc:'zig cc',             cxx:'zig c++',            label:'zig' },
+  tcc:    { cc:'tcc',                cxx:'tcc',                label:'tcc' },
+  custom: { cc:'',                   cxx:'',                   label:'custom' }
+};
+
+// ================================================================
+// FLAGS (extended with researched set)
+// ================================================================
+const FLAGS = [
+  // --- Warnings ---
+  { id:'wall',        g:'warnings', n:'-Wall',                    d:'Enable common warnings',                on:true,  langs:['c','cpp','mixed'] },
+  { id:'wextra',      g:'warnings', n:'-Wextra',                  d:'Enable extra warnings',                 on:true,  langs:['c','cpp','mixed'] },
+  { id:'wpedantic',   g:'warnings', n:'-Wpedantic',               d:'Warn about non-standard code',          on:false, langs:['c','cpp','mixed'] },
+  { id:'werror',      g:'warnings', n:'-Werror',                  d:'Treat warnings as errors',              on:false, langs:['c','cpp','mixed'] },
+  { id:'wshadow',     g:'warnings', n:'-Wshadow',                 d:'Warn about variable shadowing',         on:false, langs:['c','cpp','mixed'] },
+  { id:'wconversion', g:'warnings', n:'-Wconversion',             d:'Warn about implicit conversions',       on:false, langs:['c','cpp','mixed'] },
+  { id:'wsign',       g:'warnings', n:'-Wsign-conversion',        d:'Warn about sign conversions',           on:false, langs:['c','cpp','mixed'] },
+  { id:'wcastqual',   g:'warnings', n:'-Wcast-qual',              d:'Warn about casting away const',         on:false, langs:['c','cpp','mixed'] },
+  { id:'wpointer',    g:'warnings', n:'-Wpointer-arith',          d:'Warn about pointer arithmetic',         on:false, langs:['c','cpp','mixed'] },
+  { id:'wstrict',     g:'warnings', n:'-Wstrict-prototypes',      d:'Warn about non-prototype declarations', on:false, langs:['c','mixed'] },
+  { id:'wmissing',    g:'warnings', n:'-Wmissing-prototypes',     d:'Warn about missing prototypes',         on:false, langs:['c','mixed'] },
+  { id:'wmissdecl',   g:'warnings', n:'-Wmissing-declarations',   d:'Warn about missing declarations',       on:false, langs:['c','cpp','mixed'] },
+  { id:'wundef',      g:'warnings', n:'-Wundef',                  d:'Warn about undefined macros in #if',    on:false, langs:['c','cpp','mixed'] },
+  { id:'wunused',     g:'warnings', n:'-Wunused',                 d:'Warn about unused entities',            on:false, langs:['c','cpp','mixed'] },
+  { id:'wuninit',     g:'warnings', n:'-Wuninitialized',          d:'Warn about uninitialized variables',    on:false, langs:['c','cpp','mixed'] },
+  { id:'wfloat',      g:'warnings', n:'-Wfloat-equal',            d:'Warn about float equality',             on:false, langs:['c','cpp','mixed'] },
+  { id:'wformat',     g:'warnings', n:'-Wformat=2',               d:'Strict format-string warnings',         on:false, langs:['c','cpp','mixed'] },
+
+  // --- Code Generation ---
+  { id:'fPIC',        g:'codegen',  n:'-fPIC',                    d:'Position-independent code',             on:false, langs:['c','cpp','mixed'] },
+  { id:'fPIE',        g:'codegen',  n:'-fPIE',                    d:'PIE code (pairs with -pie)',            on:false, langs:['c','cpp','mixed'] },
+  { id:'fnoomit',     g:'codegen',  n:'-fno-omit-frame-pointer',  d:'Keep frame pointer (profilers)',        on:false, langs:['c','cpp','mixed'] },
+  { id:'pipe',        g:'codegen',  n:'-pipe',                    d:'Use pipes instead of temp files',       on:false, langs:['c','cpp','mixed'] },
+  { id:'fvisibility', g:'codegen',  n:'-fvisibility=hidden',      d:'Hide symbols by default',               on:false, langs:['c','cpp','mixed'] },
+  { id:'fnoexc',      g:'codegen',  n:'-fno-exceptions',          d:'Disable exceptions',                    on:false, langs:['cpp','mixed'] },
+  { id:'fnortti',     g:'codegen',  n:'-fno-rtti',                d:'Disable RTTI',                          on:false, langs:['cpp','mixed'] },
+  { id:'ffuncsec',    g:'codegen',  n:'-ffunction-sections',      d:'Separate function sections (needed for --gc-sections)', on:false, langs:['c','cpp','mixed'] },
+  { id:'fdatasec',    g:'codegen',  n:'-fdata-sections',          d:'Separate data sections',                on:false, langs:['c','cpp','mixed'] },
+  { id:'ffastmath',   g:'codegen',  n:'-ffast-math',              d:'Aggressive FP optimizations (unsafe)',  on:false, langs:['c','cpp','mixed'] },
+  { id:'fnomatherrno',g:'codegen',  n:'-fno-math-errno',          d:'Skip errno for math functions',         on:false, langs:['c','cpp','mixed'] },
+  { id:'fnostrictalias', g:'codegen', n:'-fno-strict-aliasing',   d:'Relax strict aliasing (safer)',         on:false, langs:['c','cpp','mixed'] },
+  { id:'fnoplt',      g:'codegen',  n:'-fno-plt',                 d:'PLT-less indirect calls',               on:false, langs:['c','cpp','mixed'] },
+  { id:'fopenmp',     g:'codegen',  n:'-fopenmp',                 d:'OpenMP parallelization',                on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'fgnuSource',  g:'codegen',  n:'-D_GNU_SOURCE',            d:'Enable GNU extensions',                 on:false, langs:['c','cpp','mixed'] },
+  { id:'fileoffset',  g:'codegen',  n:'-D_FILE_OFFSET_BITS=64',   d:'Large file support',                    on:false, langs:['c','cpp','mixed'] },
+  { id:'fnored',      g:'codegen',  n:'-mno-red-zone',            d:'No red zone (kernel/freestanding)',     on:false, langs:['c','cpp','mixed'] },
+  { id:'fnocommon',   g:'codegen',  n:'-fno-common',              d:'No common symbols (default in C23)',    on:false, langs:['c','cpp','mixed'] },
+
+  // --- Debug ---
+  { id:'g',           g:'debug',    n:'-g',                       d:'Generate debug symbols',                on:true,  langs:['c','cpp','mixed'] },
+  { id:'g3',          g:'debug',    n:'-g3',                      d:'Debug + macro info',                    on:false, langs:['c','cpp','mixed'] },
+  { id:'fnoinline',   g:'debug',    n:'-fno-inline',              d:'Disable inlining (debugging)',          on:false, langs:['c','cpp','mixed'] },
+
+  // --- Sanitizers ---
+  { id:'sanaddr',     g:'sanitizers', n:'-fsanitize=address -fno-omit-frame-pointer', d:'AddressSanitizer',    on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'sanub',       g:'sanitizers', n:'-fsanitize=undefined',    d:'UndefinedBehaviorSanitizer',            on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'santhread',   g:'sanitizers', n:'-fsanitize=thread',       d:'ThreadSanitizer',                       on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'sanmem',      g:'sanitizers', n:'-fsanitize=memory',       d:'MemorySanitizer (clang)',               on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'sanleak',     g:'sanitizers', n:'-fsanitize=leak',         d:'LeakSanitizer',                         on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'coverage',    g:'sanitizers', n:'--coverage',              d:'Coverage instrumentation',              on:false, langs:['c','cpp','mixed'], both:true },
+
+  // --- Security ---
+  { id:'stackprot',   g:'security', n:'-fstack-protector-strong',  d:'Stack smashing protection',             on:false, langs:['c','cpp','mixed'] },
+  { id:'fortify',     g:'security', n:'-D_FORTIFY_SOURCE=2',       d:'Fortify source (needs -O)',             on:false, langs:['c','cpp','mixed'] },
+  { id:'cfprot',      g:'security', n:'-fcf-protection',           d:'Control-flow protection (Intel CET)',   on:false, langs:['c','cpp','mixed'] },
+  { id:'stackclash',  g:'security', n:'-fstack-clash-protection',  d:'Stack clash protection',                on:false, langs:['c','cpp','mixed'] },
+  { id:'relro',       g:'security', n:'-Wl,-z,relro,-z,now',       d:'Full RELRO',                            on:false, langs:['c','cpp','mixed'], both:true },
+
+  // --- Linker ---
+  { id:'pthread',     g:'linker',   n:'-pthread',                  d:'POSIX threads',                         on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'rdynamic',    g:'linker',   n:'-rdynamic',                 d:'Export all symbols (plugins)',          on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'static',      g:'linker',   n:'-static',                   d:'Static linking',                        on:false, langs:['c','cpp','mixed'], both:true },
+  { id:'gcsec',       g:'linker',   n:'-Wl,--gc-sections',         d:'Remove unused sections (needs -ffunction-sections)', on:false, langs:['c','cpp','mixed'], link:true },
+  { id:'asneeded',    g:'linker',   n:'-Wl,--as-needed',           d:'Drop unneeded linked libraries',        on:false, langs:['c','cpp','mixed'], link:true },
+  { id:'linkO1',      g:'linker',   n:'-Wl,-O1',                   d:'Linker optimization level 1',           on:false, langs:['c','cpp','mixed'], link:true },
+  { id:'noundef',     g:'linker',   n:'-Wl,--no-undefined',        d:'Fail on unresolved symbols',            on:false, langs:['c','cpp','mixed'], link:true },
+  { id:'strip',       g:'linker',   n:'-s',                        d:'Strip symbols from output',             on:false, langs:['c','cpp','mixed'], link:true },
+  { id:'mapfile',     g:'linker',   n:'-Wl,-Map=output.map',       d:'Generate link map',                     on:false, langs:['c','cpp','mixed'], link:true },
+  { id:'znoexec',     g:'linker',   n:'-Wl,-z,noexecstack',        d:'Non-executable stack (NX)',             on:true,  langs:['c','cpp','mixed'], link:true },
+  { id:'sepcode',     g:'linker',   n:'-Wl,-z,separate-code',      d:'Separate code pages',                   on:false, langs:['c','cpp','mixed'], link:true },
+];
+
+const GROUP_TITLES = {
+  warnings:'Warnings', codegen:'Code Generation', debug:'Debugging',
+  sanitizers:'Sanitizers', security:'Security & Hardening', linker:'Linker'
+};
+const GROUP_OPEN = { warnings:true };
+
+// ================================================================
+// STATE
+// ================================================================
+const state = {
+  tab:'makefile', lang:'c', detached:false,
+  target:'app', srcDir:'', objDir:'build', binDir:'bin',
+  compilerPreset:'gcc', customCC:'', customCXX:'',
+  cpuArch:'', cpuTune:'', cpuModel:'', bitness:'default', ltoMode:'off',
+  sourceMode:'flat', explicitSources:'',
+  modeDebug:true, modeRelease:true, modeProfile:false,
+  incrementalBuild:true, accelMode:'none',
+  pkgConfig:'', includes:'', libPaths:'', libs:'',
+  featInstall:true, featHelp:true, featRun:true, featRebuild:false,
+  flags:{}
+};
+FLAGS.forEach(f => { state.flags[f.id] = f.on; });
+
+const buffers = { makefile:'', cmake:'', meson:'' };
+
+// ================================================================
+// DOM
+// ================================================================
+const $ = id => document.getElementById(id);
+const codeEditor    = $('code-editor');
+const highlightCode = $('highlightCode');
+const highlightLayer= document.querySelector('.highlight-layer');
+const gutterInner   = $('gutterInner');
+const fileNameEl    = $('fileName');
+const modeBadge     = $('modeBadge');
+const detachBtn     = $('detachBtn');
+const statusDot     = $('statusDot');
+const statusText    = $('statusText');
+const flagCountEl   = $('flagCount');
+const rightPanel    = $('rightPanel');
+const tabsEl        = $('tabs');
+
+const elTarget=$('targetName'), elSrcDir=$('srcDir'), elObjDir=$('objDir'), elBinDir=$('binDir');
+const elPreset=$('compilerPreset'), elCustomWrap=$('customCompilerFields'), elCustomCC=$('customCC'), elCustomCXX=$('customCXX');
+const elArch=$('cpuArch'), elTune=$('cpuTune'), elModel=$('cpuModel'), elBits=$('bitness'), elLto=$('ltoMode');
+const elSourceMode=$('sourceMode'), elExplicitWrap=$('explicitWrap'), elExplicit=$('explicitSources');
+const elModeDebug=$('modeDebug'), elModeRelease=$('modeRelease'), elModeProfile=$('modeProfile');
+const elIncr=$('incrementalBuild'), elAccel=$('accelMode'), elIncrNote=$('incrNote');
+const elPkg=$('pkgConfig'), elIncludes=$('includes'), elLibPaths=$('libPaths'), elLibs=$('libs');
+const elFeatInstall=$('featInstall'), elFeatHelp=$('featHelp'), elFeatRun=$('featRun'), elFeatRebuild=$('featRebuild');
+
+// ================================================================
+// BUILD CONTEXT
+// ================================================================
+function buildCtx(){
+  const preset = PRESETS[state.compilerPreset] || PRESETS.gcc;
+  let cc  = state.compilerPreset==='custom' ? (state.customCC || 'gcc') : preset.cc;
+  let cxx = state.compilerPreset==='custom' ? (state.customCXX|| 'g++') : preset.cxx;
+
+  if (state.accelMode==='ccache'){
+    cc = `ccache ${cc}`; cxx = `ccache ${cxx}`;
+  } else if (state.accelMode==='sccache'){
+    cc = `sccache ${cc}`; cxx = `sccache ${cxx}`;
+  }
+
+  const isCpp = state.lang==='cpp';
+  const isMixed = state.lang==='mixed';
+  const ld = (isCpp || isMixed) ? cxx : cc;
+
+  const compileFlags = [], linkFlags = [];
+  for (const f of FLAGS){
+    if (!state.flags[f.id]) continue;
+    if (!f.langs.includes(state.lang)) continue;
+    if (f.both){ compileFlags.push(f.n); linkFlags.push(f.n); }
+    else if (f.link) linkFlags.push(f.n);
+    else compileFlags.push(f.n);
+  }
+
+  // CPU targeting
+  const cpuCompile = [], cpuBoth = [];
+  if (state.cpuArch)  cpuCompile.push(`-march=${state.cpuArch}`);
+  if (state.cpuTune)  cpuCompile.push(`-mtune=${state.cpuTune}`);
+  if (state.cpuModel) cpuCompile.push(`-mcpu=${state.cpuModel}`);
+  if (state.bitness !== 'default') cpuBoth.push(state.bitness);
+
+  // LTO
+  const ltoFlag = state.ltoMode !== 'off' ? state.ltoMode : '';
+
+  let defaultMode = 'release';
+  if (!state.modeRelease && state.modeDebug) defaultMode = 'debug';
+  else if (!state.modeRelease && state.modeProfile) defaultMode = 'profile';
+
+  return {
+    lang: state.lang, isCpp, isMixed,
+    cc, cxx, ld,
+    target: state.target || 'app',
+    srcDir: state.srcDir || '.',
+    objDir: state.objDir || 'build',
+    binDir: state.binDir || 'bin',
+    compileFlags, linkFlags, cpuCompile, cpuBoth, ltoFlag,
+    defaultMode,
+    modes: [state.modeDebug?'debug':null, state.modeRelease?'release':null, state.modeProfile?'profile':null].filter(Boolean),
+    incremental: state.incrementalBuild,
+    accelMode: state.accelMode,
+    sourceMode: state.sourceMode,
+    explicitSources: state.explicitSources,
+    pkgConfig: state.pkgConfig.trim(),
+    includes: state.includes.trim(),
+    libPaths: state.libPaths.trim(),
+    libs: state.libs.trim(),
+    featInstall: state.featInstall,
+    featHelp: state.featHelp,
+    featRun: state.featRun,
+    featRebuild: state.featRebuild,
+    stdC:'c11', stdCpp:'c++17'
+  };
+}
+
+// ================================================================
+// SOURCE PATTERNS
+// ================================================================
+function srcPattern(ctx, ext){
+  if (ctx.sourceMode==='flat')     return `$(wildcard $(SRC_DIR)/*.${ext})`;
+  if (ctx.sourceMode==='find')     return `$(shell find $(SRC_DIR) -name '*.${ext}')`;
+  if (ctx.sourceMode==='portable') return `$(call rwildcard,$(SRC_DIR),*.${ext})`;
+  return '';
+}
+function srcPrefix(ctx){ return ctx.sourceMode==='explicit' ? '' : '$(SRC_DIR)/'; }
+
+// ================================================================
+// GENERATOR: MAKEFILE
+// ================================================================
+function genMakefile(ctx){
+  const L = [];
+  const isCpp = ctx.isCpp, isMixed = ctx.isMixed, isC = !isCpp && !isMixed;
+
+  L.push(`# Makefile · generated by Makefile Studio`);
+  L.push(`# Project: ${ctx.target} (${ctx.lang.toUpperCase()})`);
+  L.push(`# Date:    ${new Date().toISOString().slice(0,10)}`);
+  L.push('');
+
+  L.push(`CC  := ${ctx.cc}`);
+  if (!isC)  L.push(`CXX := ${ctx.cxx}`);
+  L.push(`LD  := ${ctx.ld}`);
+  L.push(`BUILD ?= ${ctx.defaultMode}`);
+  L.push('');
+
+  L.push(`TARGET  := ${ctx.target}`);
+  L.push(`SRC_DIR := ${ctx.srcDir}`);
+  L.push(`OBJ_DIR := ${ctx.objDir}`);
+  L.push(`BIN_DIR := ${ctx.binDir}`);
+  L.push('');
+
+  // Base flags
+  const baseList = [];
+  baseList.push(...ctx.cpuCompile);
+  baseList.push(...ctx.cpuBoth);
+  baseList.push(...ctx.compileFlags);
+  if (ctx.ltoFlag) baseList.push(ctx.ltoFlag);
+
+  L.push(`CFLAGS_BASE   := -std=${ctx.stdC} ${baseList.join(' ')}`.trim());
+  if (!isC) L.push(`CXXFLAGS_BASE := -std=${ctx.stdCpp} ${baseList.join(' ')}`.trim());
+  L.push('');
+
+  // pkg-config
+  if (ctx.pkgConfig){
+    L.push(`PKG_CONFIG ?= pkg-config`);
+    L.push(`PKGS       := ${ctx.pkgConfig}`);
+    L.push(`CPPFLAGS   += $(shell $(PKG_CONFIG) --cflags $(PKGS))`);
+    L.push(`LDFLAGS    += $(shell $(PKG_CONFIG) --libs $(PKGS))`);
+    L.push('');
+  }
+  if (ctx.includes) L.push(`CPPFLAGS += ${ctx.includes}`);
+  if (ctx.libPaths) L.push(`LDFLAGS  += ${ctx.libPaths}`);
+
+  // Linker flags + LTO + bitness
+  const linkList = [...ctx.cpuBoth, ...ctx.linkFlags];
+  if (ctx.ltoFlag) linkList.push(ctx.ltoFlag);
+  if (linkList.length) L.push(`LDFLAGS  += ${linkList.join(' ')}`);
+  if (ctx.libs) L.push(`LDLIBS   += ${ctx.libs}`);
+  L.push('');
+
+  // Build modes
+  if (ctx.modes.length){
+    L.push(`# ===== Build modes =====`);
+    for (const m of ctx.modes){
+      L.push(`ifeq ($(BUILD),${m})`);
+      if (m==='debug'){
+        L.push(`  CFLAGS   := $(CFLAGS_BASE) -O0 -g3 -DDEBUG`);
+        if (!isC) L.push(`  CXXFLAGS := $(CXXFLAGS_BASE) -O0 -g3 -DDEBUG`);
+      } else if (m==='release'){
+        L.push(`  CFLAGS   := $(CFLAGS_BASE) -O2 -DNDEBUG`);
+        if (!isC) L.push(`  CXXFLAGS := $(CXXFLAGS_BASE) -O2 -DNDEBUG`);
+      } else if (m==='profile'){
+        L.push(`  CFLAGS   := $(CFLAGS_BASE) -O2 -g -pg -DNDEBUG`);
+        if (!isC) L.push(`  CXXFLAGS := $(CXXFLAGS_BASE) -O2 -g -pg -DNDEBUG`);
+        L.push(`  LDFLAGS  += -pg`);
+      }
+      L.push(`endif`);
+      L.push('');
+    }
+  }
+
+  // Sources
+  L.push(`# ===== Sources =====`);
+  if (ctx.sourceMode==='portable'){
+    L.push(`rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))`);
+    L.push('');
+  }
+  if (isMixed){
+    if (ctx.sourceMode==='explicit'){
+      const files = ctx.explicitSources.trim().split(/\s+/).filter(Boolean);
+      L.push(`ALL_SOURCES := ${files.join(' ')}`);
+      L.push(`C_SOURCES   := $(filter %.c,$(ALL_SOURCES))`);
+      L.push(`CXX_SOURCES := $(filter %.cpp,$(ALL_SOURCES))`);
+    } else {
+      L.push(`C_SOURCES   := ${srcPattern(ctx,'c')}`);
+      L.push(`CXX_SOURCES := ${srcPattern(ctx,'cpp')}`);
+    }
+    L.push(`C_OBJECTS   := $(patsubst ${srcPrefix(ctx)}%.c,$(OBJ_DIR)/%.o,$(C_SOURCES))`);
+    L.push(`CXX_OBJECTS := $(patsubst ${srcPrefix(ctx)}%.cpp,$(OBJ_DIR)/%.o,$(CXX_SOURCES))`);
+    L.push(`OBJECTS     := $(C_OBJECTS) $(CXX_OBJECTS)`);
+  } else {
+    const ext = isCpp ? 'cpp' : 'c';
+    if (ctx.sourceMode==='explicit'){
+      const files = ctx.explicitSources.trim().split(/\s+/).filter(Boolean);
+      L.push(`SOURCES := ${files.join(' ')}`);
+    } else {
+      L.push(`SOURCES := ${srcPattern(ctx, ext)}`);
+    }
+    L.push(`OBJECTS := $(patsubst ${srcPrefix(ctx)}%.${ext},$(OBJ_DIR)/%.o,$(SOURCES))`);
+  }
+  L.push('');
+
+  // Dependencies (only if incremental)
+  if (ctx.incremental){
+    if (isMixed){
+      L.push(`DEPS := $(patsubst ${srcPrefix(ctx)}%.c,$(OBJ_DIR)/%.d,$(C_SOURCES))`);
+      L.push(`DEPS += $(patsubst ${srcPrefix(ctx)}%.cpp,$(OBJ_DIR)/%.d,$(CXX_SOURCES))`);
+    } else {
+      const ext = isCpp ? 'cpp' : 'c';
+      L.push(`DEPS := $(patsubst ${srcPrefix(ctx)}%.${ext},$(OBJ_DIR)/%.d,$(SOURCES))`);
+    }
+    L.push('');
+  }
+
+  // Targets
+  L.push(`# ===== Targets =====`);
+  L.push(`.DEFAULT_GOAL := all`);
+  L.push('');
+  if (!ctx.incremental){
+    L.push(`# NOTE: incremental build disabled — every 'make' cleans first`);
+    L.push(`all: clean $(TARGET)`);
+  } else {
+    L.push(`all: $(TARGET)`);
+  }
+  L.push('');
+  L.push(`$(TARGET): $(OBJECTS) | $(BIN_DIR)`);
+  L.push(`\t$(LD) $(LDFLAGS) -o $(BIN_DIR)/$@ $^ $(LDLIBS)`);
+  L.push(`\t@ln -sf $(BIN_DIR)/$@ $@ 2>/dev/null || true`);
+  L.push('');
+  L.push(`$(BIN_DIR):`);
+  L.push(`\t@mkdir -p $@`);
+  L.push('');
+
+  if (isMixed){
+    L.push(`$(OBJ_DIR)/%.o: ${srcPrefix(ctx)}%.c`);
+    L.push(`\t@mkdir -p $(dir $@)`);
+    const cf = ['$(CC)','$(CFLAGS)','$(CPPFLAGS)'];
+    if (ctx.incremental) cf.push('-MMD -MP');
+    L.push(`\t${cf.join(' ')} -c $< -o $@`);
+    L.push('');
+    L.push(`$(OBJ_DIR)/%.o: ${srcPrefix(ctx)}%.cpp`);
+    L.push(`\t@mkdir -p $(dir $@)`);
+    const xf = ['$(CXX)','$(CXXFLAGS)','$(CPPFLAGS)'];
+    if (ctx.incremental) xf.push('-MMD -MP');
+    L.push(`\t${xf.join(' ')} -c $< -o $@`);
+  } else {
+    const ext = isCpp ? 'cpp' : 'c';
+    const cvar = isCpp ? '$(CXX)' : '$(CC)';
+    const fvar = isCpp ? '$(CXXFLAGS)' : '$(CFLAGS)';
+    L.push(`$(OBJ_DIR)/%.o: ${srcPrefix(ctx)}%.${ext}`);
+    L.push(`\t@mkdir -p $(dir $@)`);
+    const ff = [cvar, fvar, '$(CPPFLAGS)'];
+    if (ctx.incremental) ff.push('-MMD -MP');
+    L.push(`\t${ff.join(' ')} -c $< -o $@`);
+  }
+  L.push('');
+
+  if (ctx.incremental){ L.push(`-include $(DEPS)`); L.push(''); }
+
+  // Mode shortcuts
+  for (const m of ctx.modes){
+    L.push(`${m}:`);
+    L.push(`\t@$(MAKE) BUILD=${m}`);
+    L.push('');
+  }
+
+  if (ctx.featRun){
+    L.push(`run: $(TARGET)`);
+    L.push(`\t./$(BIN_DIR)/$(TARGET)`);
+    L.push('');
+  }
+
+  L.push(`clean:`);
+  L.push(`\trm -rf $(OBJ_DIR) $(BIN_DIR) $(TARGET)`);
+  L.push('');
+
+  if (ctx.featRebuild){
+    L.push(`rebuild: clean all`);
+    L.push('');
+  }
+
+  if (ctx.featInstall){
+    L.push(`PREFIX  ?= /usr/local`);
+    L.push(`DESTDIR ?=`);
+    L.push('');
+    L.push(`install: $(TARGET)`);
+    L.push(`\tinstall -d $(DESTDIR)$(PREFIX)/bin`);
+    L.push(`\tinstall -m 755 $(BIN_DIR)/$(TARGET) $(DESTDIR)$(PREFIX)/bin/$(TARGET)`);
+    L.push('');
+    L.push(`uninstall:`);
+    L.push(`\trm -f $(DESTDIR)$(PREFIX)/bin/$(TARGET)`);
+    L.push('');
+  }
+
+  if (ctx.featHelp){
+    L.push(`help:`);
+    L.push(`\t@echo "Usage: make [target] [BUILD=mode]"`);
+    L.push(`\t@echo ""`);
+    L.push(`\t@echo "Targets:"`);
+    L.push(`\t@echo "  all        Build $(TARGET) (default)"`);
+    for (const m of ctx.modes){
+      L.push(`\t@echo "  ${(m+'          ').slice(0,11)}Build in ${m} mode"`);
+    }
+    if (ctx.featRun)     L.push(`\t@echo "  run        Build and run $(TARGET)"`);
+    L.push(`\t@echo "  clean      Remove build artifacts"`);
+    if (ctx.featRebuild) L.push(`\t@echo "  rebuild    Clean and build"`);
+    if (ctx.featInstall){
+      L.push(`\t@echo "  install    Install to $(PREFIX)/bin"`);
+      L.push(`\t@echo "  uninstall  Remove installed binary"`);
+    }
+    L.push(`\t@echo "  help       Show this help"`);
+    L.push('');
+  }
+
+  const ph = ['all','clean'];
+  if (ctx.modes.length) ph.push(...ctx.modes);
+  if (ctx.featRun)     ph.push('run');
+  if (ctx.featRebuild) ph.push('rebuild');
+  if (ctx.featInstall) ph.push('install','uninstall');
+  if (ctx.featHelp)    ph.push('help');
+  L.push(`.PHONY: ${ph.join(' ')}`);
+
+  return L.join('\n');
+}
+
+// ================================================================
+// GENERATOR: CMAKE
+// ================================================================
+function genCMake(ctx){
+  const L = [];
+  const isC = !ctx.isCpp && !ctx.isMixed;
+  const langStr = isC ? 'C' : (ctx.isCpp ? 'CXX' : 'C CXX');
+
+  L.push(`# CMakeLists.txt · generated by Makefile Studio`);
+  L.push(`# Project: ${ctx.target}`);
+  L.push('');
+  L.push(`cmake_minimum_required(VERSION 3.15)`);
+  L.push(`project(${ctx.target} LANGUAGES ${langStr})`);
+  L.push('');
+
+  L.push(`set(CMAKE_C_STANDARD 11)`);
+  L.push(`set(CMAKE_CXX_STANDARD 17)`);
+  L.push(`set(CMAKE_C_STANDARD_REQUIRED ON)`);
+  L.push(`set(CMAKE_CXX_STANDARD_REQUIRED ON)`);
+  L.push('');
+
+  // ccache
+  if (ctx.accelMode !== 'none'){
+    L.push(`# compiler cache`);
+    L.push(`find_program(${ctx.accelMode.toUpperCase()}_PROGRAM ${ctx.accelMode})`);
+    L.push(`if(${ctx.accelMode.toUpperCase()}_PROGRAM)`);
+    L.push(`  set(CMAKE_C_COMPILER_LAUNCHER \${${ctx.accelMode.toUpperCase()}_PROGRAM})`);
+    L.push(`  set(CMAKE_CXX_COMPILER_LAUNCHER \${${ctx.accelMode.toUpperCase()}_PROGRAM})`);
+    L.push(`endif()`);
+    L.push('');
+  }
+
+  // LTO
+  if (ctx.ltoFlag){
+    L.push(`# link-time optimization`);
+    L.push(`set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)`);
+    L.push('');
+  }
+
+  // compile options
+  const copts = [];
+  copts.push(...ctx.cpuCompile);
+  copts.push(...ctx.cpuBoth);
+  copts.push(...ctx.compileFlags);
+  if (copts.length){
+    L.push(`add_compile_options(${copts.join(' ')})`);
+    L.push('');
+  }
+
+  const lopts = [];
+  lopts.push(...ctx.cpuBoth);
+  lopts.push(...ctx.linkFlags);
+  if (lopts.length){
+    L.push(`add_link_options(${lopts.join(' ')})`);
+    L.push('');
+  }
+
+  // sources
+  const srcDir = ctx.srcDir === '.' ? '' : ctx.srcDir + '/';
+  L.push(`file(GLOB_RECURSE SOURCES`);
+  const exts = ctx.isMixed ? ['c','cpp'] : [ctx.isCpp?'cpp':'c'];
+  for (const e of exts) L.push(`  \${CMAKE_SOURCE_DIR}/${srcDir}*.${e}`);
+  L.push(`)`);
+  L.push('');
+
+  L.push(`add_executable(${ctx.target} \${SOURCES})`);
+  L.push('');
+
+  if (ctx.includes){
+    const inc = ctx.includes.replace(/-I/g,'').trim().split(/\s+/);
+    L.push(`target_include_directories(${ctx.target} PRIVATE`);
+    for (const i of inc) L.push(`  ${i}`);
+    L.push(`)`);
+    L.push('');
+  }
+
+  if (ctx.pkgConfig){
+    L.push(`find_package(PkgConfig REQUIRED)`);
+    const pkgs = ctx.pkgConfig.split(/\s+/);
+    for (const p of pkgs){
+      const v = p.replace(/[^A-Za-z0-9]/g,'_').toUpperCase();
+      L.push(`pkg_check_modules(${v} REQUIRED ${p})`);
+      L.push(`target_include_directories(${ctx.target} PRIVATE \${${v}_INCLUDE_DIRS})`);
+      L.push(`target_link_libraries(${ctx.target} PRIVATE \${${v}_LIBRARIES})`);
+    }
+    L.push('');
+  }
+
+  if (ctx.libs){
+    const libs = ctx.libs.replace(/-l/g,'').trim().split(/\s+/).filter(Boolean);
+    if (libs.length){
+      L.push(`target_link_libraries(${ctx.target} PRIVATE`);
+      for (const l of libs) L.push(`  ${l}`);
+      L.push(`)`);
+      L.push('');
+    }
+  }
+
+  L.push(`# Build types: Debug / Release / RelWithDebInfo`);
+  L.push(`if(NOT CMAKE_BUILD_TYPE)`);
+  L.push(`  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)`);
+  L.push(`endif()`);
+  L.push('');
+
+  if (ctx.featInstall){
+    L.push(`include(GNUInstallDirs)`);
+    L.push(`install(TARGETS ${ctx.target} RUNTIME DESTINATION \${CMAKE_INSTALL_BINDIR})`);
+  }
+
+  return L.join('\n');
+}
+
+// ================================================================
+// GENERATOR: MESON
+// ================================================================
+function genMeson(ctx){
+  const L = [];
+  const isC = !ctx.isCpp && !ctx.isMixed;
+  const lang = isC ? 'c' : (ctx.isCpp ? 'cpp' : 'c');
+
+  const opts = [`'c_std=c11'`, `'cpp_std=c++17'`, `'warning_level=3'`];
+  if (ctx.ltoFlag) opts.push(`'b_lto=true'`);
+
+  L.push(`# meson.build · generated by Makefile Studio`);
+  L.push(`# Project: ${ctx.target}`);
+  L.push('');
+  L.push(`project('${ctx.target}', '${lang}',`);
+  L.push(`  default_options : [${opts.join(', ')}])`);
+  L.push('');
+
+  // compiler cache note
+  if (ctx.accelMode !== 'none'){
+    L.push(`# Use ${ctx.accelMode}: run 'export ${ctx.accelMode.toUpperCase()}_DIR=...' or configure`);
+    L.push(`# with 'CC="${ctx.accelMode} cc" CXX="${ctx.accelMode} c++" meson setup build'`);
+    L.push('');
+  }
+
+  // cpu args
+  const cargs = [];
+  cargs.push(...ctx.cpuCompile);
+  cargs.push(...ctx.cpuBoth);
+  cargs.push(...ctx.compileFlags);
+  if (cargs.length){
+    L.push(`add_project_arguments(${cargs.map(a=>`'${a}'`).join(', ')}, language : '${lang}')`);
+    L.push('');
+  }
+
+  const largs = [];
+  largs.push(...ctx.cpuBoth);
+  largs.push(...ctx.linkFlags);
+  if (largs.length){
+    L.push(`add_project_link_arguments(${largs.map(a=>`'${a}'`).join(', ')}, language : '${lang}')`);
+    L.push('');
+  }
+
+  const exts = ctx.isMixed ? ['c','cpp'] : [ctx.isCpp?'cpp':'c'];
+  L.push(`src = files(`);
+  for (const e of exts) L.push(`  # add .${e} files here`);
+  L.push(`)`);
+  L.push('');
+
+  if (ctx.pkgConfig){
+    const pkgs = ctx.pkgConfig.split(/\s+/);
+    const deps = pkgs.map(p => `dependency('${p}')`).join(', ');
+    L.push(`deps = [${deps}]`);
+    L.push('');
+  }
+
+  const extra = ctx.pkgConfig ? `, dependencies : deps` : '';
+  L.push(`executable('${ctx.target}', src${extra}${ctx.featInstall?', install : true':''})`);
+  L.push('');
+
+  if (ctx.sanitizers && ctx.sanitizers.length){
+    // meson handles sanitizers via built-in option; skip
+  }
+
+  return L.join('\n');
+}
+
+// ================================================================
+// HIGHLIGHTERS
+// ================================================================
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function hlMakefile(text){
+  const e = esc(text);
+  return e.split('\n').map(line => {
+    let main = line, cmt = '';
+    const hi = line.indexOf('#');
+    if (hi !== -1){ main = line.slice(0,hi); cmt = line.slice(hi); }
+    let r = main;
+    r = r.replace(/^([A-Za-z_][A-Za-z0-9_]*)(\s*[:?]?=\s*)/, (m,v,a)=>
+      `<span class="tok-variable">${v}</span><span class="tok-assign">${a}</span>`);
+    r = r.replace(/^([A-Za-z0-9_./\-$()%]+)(:)(\s|$)/, (m,t,c,s)=>{
+      if (t.includes('<span')) return m;
+      return `<span class="tok-target">${t}</span>${c}${s}`;
+    });
+    if (/^\t/.test(main)){
+      const ind = main.match(/^\t/)[0];
+      const rest = main.slice(1);
+      if (rest.trim()) r = ind + `<span class="tok-command">${rest}</span>`;
+    }
+    r = r.replace(/(-include|include)(\s+)/g,(m,i,s)=>`<span class="tok-include">${i}</span>${s}`);
+    r = r.replace(/(\$[@<^?*]|\$\([A-Za-z0-9_]+\))/g, m=>`<span class="tok-special">${m}</span>`);
+    r = r.replace(/\$\(([a-zA-Z]+)/g, (m,f)=>`$(<span class="tok-function">${f}</span>`);
+    if (cmt) r += `<span class="tok-comment">${cmt}</span>`;
+    return r;
+  }).join('\n');
+}
+
+function hlCMake(text){
+  const e = esc(text);
+  return e.split('\n').map(line => {
+    let main = line, cmt = '';
+    const hi = line.indexOf('#');
+    if (hi !== -1){ main = line.slice(0,hi); cmt = line.slice(hi); }
+    let r = main;
+    r = r.replace(/"([^"\\]|\\.)*"/g, m=>`<span class="tok-string">${m}</span>`);
+    r = r.replace(/\$\{[^}]+\}/g, m=>`<span class="tok-special">${m}</span>`);
+    r = r.replace(/\b(if|else|elseif|endif|foreach|endforeach|function|endfunction|macro|endmacro|while|endwhile|set|project|cmake_minimum_required|add_executable|add_library|target_link_libraries|target_include_directories|target_compile_options|target_link_options|target_compile_definitions|find_package|find_program|include_directories|add_subdirectory|option|message|install|include|file|pkg_check_modules|return|break|continue)\b/g,
+      m=>`<span class="tok-keyword">${m}</span>`);
+    r = r.replace(/^(\s*)([a-z_]+)(\s*\()/g,(m,i,c,s)=>
+      `${i}<span class="tok-function">${c}</span>${s}`);
+    r = r.replace(/\b(ON|OFF|TRUE|FALSE|REQUIRED|PRIVATE|PUBLIC|INTERFACE)\b/g,
+      m=>`<span class="tok-directive">${m}</span>`);
+    if (cmt) r += `<span class="tok-comment">${cmt}</span>`;
+    return r;
+  }).join('\n');
+}
+
+function hlMeson(text){
+  const e = esc(text);
+  return e.split('\n').map(line => {
+    let main = line, cmt = '';
+    const hi = line.indexOf('#');
+    if (hi !== -1){ main = line.slice(0,hi); cmt = line.slice(hi); }
+    let r = main;
+    r = r.replace(/'([^'\\]|\\.)*'/g, m=>`<span class="tok-string">${m}</span>`);
+    r = r.replace(/\b(project|executable|library|shared_library|static_library|both_libraries|dependency|meson|find_program|find_library|include_directories|install_headers|install_subdir|install_data|test|custom_target|configure_file|subdir|if|elif|else|endif|foreach|endforeach|break|continue|import|summary|warning|error|get_option|add_project_arguments|add_project_link_arguments|declare_dependency)\b/g,
+      m=>`<span class="tok-keyword">${m}</span>`);
+    r = r.replace(/\b(true|false)\b/g, m=>`<span class="tok-directive">${m}</span>`);
+    if (cmt) r += `<span class="tok-comment">${cmt}</span>`;
+    return r;
+  }).join('\n');
+}
+
+function hl(text){
+  if (state.tab==='makefile') return hlMakefile(text);
+  if (state.tab==='cmake')    return hlCMake(text);
+  if (state.tab==='meson')    return hlMeson(text);
+  return esc(text);
+}
+
+// ================================================================
+// EDITOR
+// ================================================================
+function updateHighlight(){
+  highlightCode.innerHTML = hl(codeEditor.value);
+  syncScroll();
+}
+function updateGutter(){
+  const n = codeEditor.value.split('\n').length;
+  const parts = [];
+  for (let i=1;i<=n;i++) parts.push(i);
+  gutterInner.textContent = parts.join('\n');
+}
+function syncScroll(){
+  highlightLayer.scrollTop  = codeEditor.scrollTop;
+  highlightLayer.scrollLeft = codeEditor.scrollLeft;
+  gutterInner.style.transform = `translateY(${-codeEditor.scrollTop}px)`;
+}
+function renderCurrent(){
+  codeEditor.value = buffers[state.tab] || '';
+  updateHighlight();
+  updateGutter();
+  updateFileName();
+}
+function updateFileName(){
+  const names = { makefile:'Makefile', cmake:'CMakeLists.txt', meson:'meson.build' };
+  fileNameEl.textContent = names[state.tab];
+  fileNameEl.classList.toggle('detached', state.detached);
+}
+
+// ================================================================
+// REGENERATE
+// ================================================================
+function regenerateAll(force){
+  if (state.detached && !force) return;
+  const ctx = buildCtx();
+  buffers.makefile = genMakefile(ctx);
+  buffers.cmake    = genCMake(ctx);
+  buffers.meson    = genMeson(ctx);
+  renderCurrent();
+  updateFlagCount();
+  updateModeBadge();
+}
+
+function updateFlagCount(){
+  let n = 0;
+  for (const f of FLAGS){
+    if (state.flags[f.id] && f.langs.includes(state.lang)) n++;
+  }
+  flagCountEl.textContent = `${n} flags`;
+}
+
+function updateModeBadge(){
+  const p = PRESETS[state.compilerPreset] || PRESETS.gcc;
+  const cc = state.compilerPreset==='custom' ? (state.customCC||'gcc') : p.cc;
+  const lang = state.lang === 'cpp' ? 'C++' : state.lang === 'mixed' ? 'Mixed' : 'C';
+  const extras = [];
+  if (state.ltoMode !== 'off') extras.push('LTO');
+  if (state.cpuArch) extras.push(state.cpuArch);
+  if (state.accelMode !== 'none') extras.push(state.accelMode);
+  const suffix = extras.length ? ` · ${extras.join(', ')}` : '';
+  modeBadge.textContent = `${lang} · ${cc}${suffix}`;
+}
+
+// ================================================================
+// RIGHT PANEL
+// ================================================================
+function renderRightPanel(){
+  rightPanel.innerHTML = '';
+  const groups = {};
+  FLAGS.forEach(f => {
+    if (!f.langs.includes(state.lang)) return;
+    if (!groups[f.g]) groups[f.g] = [];
+    groups[f.g].push(f);
+  });
+  for (const [g, defs] of Object.entries(groups)){
+    const det = document.createElement('details');
+    if (GROUP_OPEN[g]) det.open = true;
+    const sum = document.createElement('summary');
+    sum.textContent = GROUP_TITLES[g] || g;
+    det.appendChild(sum);
+
+    const content = document.createElement('div');
+    content.className = 'content';
+
+    const grid = document.createElement('div');
+    grid.className = (defs.length > 6) ? 'cb-grid' : '';
+    for (const f of defs){
+      const lbl = document.createElement('label');
+      lbl.className = 'cb';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!state.flags[f.id];
+      cb.addEventListener('change', ()=>{
+        state.flags[f.id] = cb.checked;
+        regenerateAll();
+      });
+      const body = document.createElement('div');
+      body.className = 'cb-body';
+      const name = document.createElement('span');
+      name.className = 'cb-name';
+      name.textContent = f.n;
+      const desc = document.createElement('span');
+      desc.className = 'cb-desc';
+      desc.textContent = f.d;
+      body.appendChild(name); body.appendChild(desc);
+      lbl.appendChild(cb); lbl.appendChild(body);
+      grid.appendChild(lbl);
+    }
+    content.appendChild(grid);
+    det.appendChild(content);
+    rightPanel.appendChild(det);
+  }
+}
+
+// ================================================================
+// LANGUAGE RADIO
+// ================================================================
+document.querySelectorAll('#langRow .rdo').forEach(rdo=>{
+  rdo.addEventListener('click', ()=>{
+    const val = rdo.querySelector('input').value;
+    state.lang = val;
+    document.querySelectorAll('#langRow .rdo').forEach(r=>{
+      const inp = r.querySelector('input');
+      r.classList.toggle('checked', inp.value===val);
+      inp.checked = inp.value===val;
+    });
+    renderRightPanel();
+    regenerateAll();
+  });
+});
+
+// ================================================================
+// INPUT BINDINGS
+// ================================================================
+function bindText(el, key){
+  el.value = state[key] ?? '';
+  el.addEventListener('input', ()=>{ state[key] = el.value; regenerateAll(); });
+}
+bindText(elTarget, 'target');
+bindText(elSrcDir, 'srcDir');
+bindText(elObjDir, 'objDir');
+bindText(elBinDir, 'binDir');
+bindText(elCustomCC, 'customCC');
+bindText(elCustomCXX, 'customCXX');
+bindText(elArch, 'cpuArch');
+bindText(elTune, 'cpuTune');
+bindText(elModel, 'cpuModel');
+bindText(elExplicit, 'explicitSources');
+bindText(elPkg, 'pkgConfig');
+bindText(elIncludes, 'includes');
+bindText(elLibPaths, 'libPaths');
+bindText(elLibs, 'libs');
+
+// selects
+elBits.value = state.bitness;
+elBits.addEventListener('change', ()=>{ state.bitness = elBits.value; regenerateAll(); });
+
+elLto.value = state.ltoMode;
+elLto.addEventListener('change', ()=>{ state.ltoMode = elLto.value; regenerateAll(); });
+
+elSourceMode.value = state.sourceMode;
+elSourceMode.addEventListener('change', ()=>{
+  state.sourceMode = elSourceMode.value;
+  elExplicitWrap.style.display = (state.sourceMode==='explicit') ? '' : 'none';
+  regenerateAll();
+});
+
+elPreset.value = state.compilerPreset;
+elPreset.addEventListener('change', ()=>{
+  state.compilerPreset = elPreset.value;
+  elCustomWrap.style.display = (state.compilerPreset==='custom') ? '' : 'none';
+  regenerateAll();
+});
+
+elAccel.value = state.accelMode;
+elAccel.addEventListener('change', ()=>{ state.accelMode = elAccel.value; regenerateAll(); });
+
+function bindCb(el, key){
+  el.checked = !!state[key];
+  el.addEventListener('change', ()=>{ state[key] = el.checked; regenerateAll(); });
+}
+bindCb(elModeDebug,   'modeDebug');
+bindCb(elModeRelease, 'modeRelease');
+bindCb(elModeProfile, 'modeProfile');
+bindCb(elIncr,        'incrementalBuild');
+bindCb(elFeatInstall, 'featInstall');
+bindCb(elFeatHelp,    'featHelp');
+bindCb(elFeatRun,     'featRun');
+bindCb(elFeatRebuild, 'featRebuild');
+
+// incremental toggle explanation
+function updateIncrNote(){
+  elIncrNote.textContent = state.incrementalBuild
+    ? 'Header changes are tracked via .d files. Only touched files rebuild.'
+    : 'Every `make` runs clean first — full rebuild. Slow but deterministic.';
+}
+elIncr.addEventListener('change', updateIncrNote);
+updateIncrNote();
+
+// ================================================================
+// TABS
+// ================================================================
+function switchTab(tab){
+  if (tab === state.tab) return;
+  buffers[state.tab] = codeEditor.value;
+  state.tab = tab;
+  tabsEl.querySelectorAll('.tab').forEach(t=>{
+    t.classList.toggle('active', t.dataset.tab===tab);
+  });
+  renderCurrent();
+}
+tabsEl.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=> switchTab(t.dataset.tab));
+});
+
+// ================================================================
+// DETACH
+// ================================================================
+detachBtn.addEventListener('click', ()=>{
+  state.detached = !state.detached;
+  if (state.detached){
+    detachBtn.textContent = '✏️ Manual';
+    detachBtn.classList.add('active');
+    detachBtn.title = 'Editing manually — click to re-sync from options';
+    statusDot.classList.add('detached');
+    statusText.textContent = 'detached';
+  } else {
+    detachBtn.textContent = '🔒 Auto';
+    detachBtn.classList.remove('active');
+    detachBtn.title = 'Auto-regenerate from options';
+    statusDot.classList.remove('detached');
+    statusText.textContent = 'auto';
+    regenerateAll(true);
+  }
+  updateFileName();
+});
+
+// ================================================================
+// EDITOR INPUT
+// ================================================================
+codeEditor.addEventListener('input', ()=>{
+  buffers[state.tab] = codeEditor.value;
+  updateHighlight();
+  updateGutter();
+  if (!state.detached){
+    state.detached = true;
+    detachBtn.textContent = '✏️ Manual';
+    detachBtn.classList.add('active');
+    detachBtn.title = 'Editing manually — click to re-sync from options';
+    statusDot.classList.add('detached');
+    statusText.textContent = 'detached';
+    updateFileName();
+  }
+});
+codeEditor.addEventListener('scroll', syncScroll);
+
+// ================================================================
+// COPY / DOWNLOAD
+// ================================================================
+$('copyBtn').addEventListener('click', async ()=>{
+  const btn = $('copyBtn');
+  const orig = btn.textContent;
+  try {
+    await navigator.clipboard.writeText(codeEditor.value);
+    btn.textContent = '✅ Copied';
+  } catch {
+    codeEditor.select();
+    document.execCommand('copy');
+    window.getSelection().removeAllRanges();
+    btn.textContent = '✅ Copied';
+  }
+  setTimeout(()=>{ btn.textContent = orig; }, 1200);
+});
+$('downloadBtn').addEventListener('click', ()=>{
+  const names = { makefile:'Makefile', cmake:'CMakeLists.txt', meson:'meson.build' };
+  const blob = new Blob([codeEditor.value], { type:'text/plain' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = names[state.tab];
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// ================================================================
+// INIT
+// ================================================================
+elCustomWrap.style.display = (state.compilerPreset==='custom') ? '' : 'none';
+elExplicitWrap.style.display = (state.sourceMode==='explicit') ? '' : 'none';
+renderRightPanel();
+regenerateAll(true);
+setTimeout(syncScroll, 20);
+
+})();
+</script>
+</body>
+</html>
