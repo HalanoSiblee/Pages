@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Peppered Moth Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand"><svg class="moth" viewBox="0 0 32 20" width="24" height="15" aria-hidden="true"><g fill="currentColor"><path d="M15 9C11 1 2 0 1 5c-1 4 4 7 8 6-3 2-4 6-1 7 3 1 6-4 7-9z"/><path d="M17 9c4-8 13-9 14-4 1 4-4 7-8 6 3 2 4 6 1 7-3 1-6-4-7-9z"/></g><g fill="#111"><circle cx="8" cy="6" r="1.2"/><circle cx="5" cy="8.5" r=".9"/><circle cx="11" cy="9" r=".9"/><circle cx="24" cy="6" r="1.2"/><circle cx="27" cy="8.5" r=".9"/><circle cx="21" cy="9" r=".9"/></g></svg>PEPPERED MOTH <span>STUDIO</span></div>
+    <nav id="tabs">
+      <button class="tab active" data-tab="adjust">Adjust</button>
+      <button class="tab" data-tab="color">Color</button>
+      <button class="tab" data-tab="presets">Presets</button>
+      <button class="tab" data-tab="effects">Effects</button>
+    </nav>
+    <div class="spacer"></div>
+    <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+    <button id="btnNew" title="New document">New</button>
+    <button id="btnOpen" title="Open image (or drop / paste one)">Open Image</button>
+    <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="Redo (Ctrl+Shift+Z)">↷</button>
+    <button id="btnCompare" title="Hold to see the original (or hold \)">Compare</button>
+    <button id="btnResetFX" title="Reset all filters on the selected layer">Reset FX</button>
+    <button id="btnExport" class="on" title="Export (Ctrl+E)">Export</button>
+    <button id="btnPanel" title="Show / hide panel">☰</button>
+  </header>
+
+  <div id="filterstrip">
+    <div class="tabpane active" data-pane="adjust">
+      <div class="ctl"><label>Brightness</label><input type="range" data-fx="brightness" min="0" max="200" step="1" value="100"><output></output></div>
+      <div class="ctl"><label>Contrast</label><input type="range" data-fx="contrast" min="0" max="200" step="1" value="100"><output></output></div>
+    </div>
+    <div class="tabpane" data-pane="color">
+      <div class="ctl"><label>Saturation</label><input type="range" data-fx="saturate" min="0" max="300" step="1" value="100"><output></output></div>
+      <div class="ctl"><label>Vibrance</label><input type="range" data-fx="vibrance" min="-100" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Warmth</label><input type="range" data-fx="warmth" min="-100" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Hue Rot</label><input type="range" data-fx="hue" min="-180" max="180" step="1" value="0"><output></output></div>
+    </div>
+    <div class="tabpane" data-pane="presets">
+      <button class="presetbtn" data-preset="bw">B&amp;W</button>
+      <button class="presetbtn" data-preset="noir">Noir</button>
+      <button class="presetbtn" data-preset="sepia">Sepia</button>
+      <button class="presetbtn" data-preset="vintage">Vintage</button>
+      <button class="presetbtn" data-preset="vivid">Vivid</button>
+      <button class="presetbtn" data-preset="invert">Invert</button>
+      <button class="presetbtn" data-preset="matte">Matte</button>
+      <button class="presetbtn" data-preset="cool">Cool</button>
+      <button class="presetbtn" data-preset="warm">Warm</button>
+      <button class="presetbtn" data-preset="dramatic">Dramatic</button>
+      <button class="presetbtn" data-preset="cinema">Cinema</button>
+      <button class="presetbtn" data-preset="film">Film</button>
+      <div class="ctl"><label>Grayscale</label><input type="range" data-fx="grayscale" min="0" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Sepia</label><input type="range" data-fx="sepia" min="0" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Invert</label><input type="range" data-fx="invert" min="0" max="100" step="1" value="0"><output></output></div>
+    </div>
+    <div class="tabpane" data-pane="effects">
+      <div class="ctl"><label>Blur</label><input type="range" data-fx="blur" min="0" max="40" step="0.5" value="0"><output></output></div>
+      <div class="ctl"><label>Sharpen</label><input type="range" data-fx="sharpen" min="0" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Vignette</label><input type="range" data-fx="vignette" min="0" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Fade</label><input type="range" data-fx="fade" min="0" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Grain</label><input type="range" data-fx="grain" min="0" max="100" step="1" value="0"><output></output></div>
+      <div class="ctl"><label>Pixelate</label><input type="range" data-fx="pixelate" min="0" max="64" step="1" value="0"><output></output></div>
+    </div>
+  </div>
+
+  <div id="workspace">
+    <aside id="tools">
+      <button class="tool" data-tool="pointer" title="Move / pick text (V)">➤</button>
+      <button class="tool on" data-tool="brush" title="Pencil brush (B)">✏</button>
+      <button class="tool" data-tool="eraser" title="Eraser (E)">⌫</button>
+      <button class="tool" data-tool="picker" title="Eyedropper (I, or Alt+click)">⌖</button>
+      <div class="sep"></div>
+      <button class="tool" data-tool="rect" title="Rectangle shape (R)">▭</button>
+      <button class="tool" data-tool="ellipse" title="Ellipse shape (O)">◯</button>
+      <button class="tool" data-tool="line" title="Line (L)">╱</button>
+      <button class="tool" data-tool="text" title="Text (T)">T</button>
+      <div class="sep"></div>
+      <button class="tool" data-tool="selectRect" title="Box selection (M)">⬚</button>
+      <button class="tool" data-tool="selectEllipse" title="Circle selection (C)">⬭</button>
+      <button class="tool" data-tool="magic" title="Magic wand (W)">✦</button>
+      <div class="sep"></div>
+      <button class="tool" data-tool="hand" title="Pan (H / hold Space)">✋</button>
+    </aside>
+
+    <main id="stage"><canvas id="view"></canvas></main>
+
+    <aside id="panel">
+      <div class="sect" id="secBrush">
+        <h3>Brush</h3>
+        <div class="body">
+          <div class="row"><label>Size</label><input type="range" id="brushSize" min="1" max="300" step="1" value="18"><output id="brushSizeOut">18</output></div>
+          <div class="row"><label>Opacity</label><input type="range" id="brushOpacity" min="1" max="100" step="1" value="100"><output id="brushOpacityOut">100</output></div>
+          <div class="row"><label>Color</label><input type="color" id="brushColor" value="#000000"></div>
+        </div>
+      </div>
+
+      <div class="sect hide" id="secShape">
+        <h3>Shape</h3>
+        <div class="body">
+          <div class="row"><label>Width</label><input type="range" id="shapeWidth" min="1" max="80" step="1" value="6"><output id="shapeWidthOut">6</output></div>
+          <div class="row"><label>Color</label><input type="color" id="shapeColor" value="#000000"></div>
+          <div class="row"><button id="shapeFill" style="flex:1">Fill: Off</button></div>
+          <div class="hint">Hold Shift for squares, circles and 45° lines.</div>
+        </div>
+      </div>
+
+      <div class="sect" id="secText" style="display:none">
+        <h3>Text</h3>
+        <div class="body">
+          <textarea id="textInput" rows="2" placeholder="Type here…"></textarea>
+          <div class="row"><label>Font</label><select id="textFont"></select></div>
+          <div class="row"><label>Size</label><input type="range" id="textSize" min="6" max="400" step="1" value="72"><output id="textSizeOut">72</output></div>
+          <div class="row"><label>Leading</label><input type="range" id="textLH" min="0.8" max="2.2" step="0.05" value="1.15"><output id="textLHOut">1.15</output></div>
+          <div class="grid2">
+            <button id="textBold">Bold</button>
+            <button id="textItalic">Italic</button>
+          </div>
+          <div class="row"><label>Fill</label><input type="color" id="textColor" value="#ffffff"></div>
+          <div class="grid3">
+            <button data-align="left">L</button>
+            <button data-align="center" class="on">C</button>
+            <button data-align="right">R</button>
+          </div>
+          <div class="grid2">
+            <button id="textWrapBtn">Wrap: On</button>
+            <button id="textShadowBtn">Shadow: Off</button>
+          </div>
+          <div class="row"><label>Wrap at</label><input type="range" id="textWrapPct" min="10" max="100" step="1" value="80"><output id="textWrapPctOut">80</output></div>
+          <div class="row"><button id="textOutlineBtn" style="flex:1">Outline: On</button></div>
+          <div class="row"><label>Width</label><input type="range" id="textOutlineWidth" min="0" max="40" step="0.5" value="8"><output id="textOutlineWidthOut">8</output></div>
+          <div class="row"><label>Color</label><input type="color" id="textOutlineColor" value="#000000"></div>
+          <div class="grid3">
+            <button id="textCenterH" title="Center horizontally">⇔ Center</button>
+            <button id="textCenterV" title="Center vertically">⇕ Middle</button>
+            <button id="textFit" title="Shrink and move the text so it fits inside the image">Fit</button>
+          </div>
+          <div class="row"><button id="textKeepBtn" style="flex:1">Keep inside image: On</button></div>
+          <div class="hint">Text boxes grow with their content, so nothing is ever cut off. Drag with ➤ (Alt skips snapping), double-click text to edit.</div>
+        </div>
+      </div>
+
+      <div class="sect" id="secSel">
+        <h3>Selection</h3>
+        <div class="body">
+          <div class="row"><label>Tolerance</label><input type="range" id="magicTol" min="0" max="120" step="1" value="32"><output id="magicTolOut">32</output></div>
+          <div class="grid3">
+            <button id="selAll">All</button>
+            <button id="selNone">None</button>
+            <button id="selInvert">Invert</button>
+          </div>
+          <div class="grid3">
+            <button id="selFill" title="Fill selection with the brush color">Fill</button>
+            <button id="selToLayer" title="Copy selection to a new layer (Ctrl+J)">To Layer</button>
+            <button id="selCrop" title="Crop the document to the selection">Crop</button>
+          </div>
+          <div class="hint">Selections clip brush, shapes and eraser.</div>
+        </div>
+      </div>
+
+      <div class="sect" id="secLayers">
+        <h3>Layers</h3>
+        <div class="body">
+          <div id="layerlist"></div>
+          <div class="grid3">
+            <button id="layerAdd">+ Raster</button>
+            <button id="layerAddText">+ Text</button>
+            <button id="layerDel">Delete</button>
+          </div>
+          <div class="grid3">
+            <button id="layerDup" title="Duplicate layer (Ctrl+J)">Duplicate</button>
+            <button id="layerMerge" title="Merge into the layer below">Merge ↓</button>
+            <button id="layerRaster" title="Turn a text layer into pixels">Rasterize</button>
+          </div>
+          <div class="grid2">
+            <button id="layerUp">▲ Up</button>
+            <button id="layerDown">▼ Down</button>
+          </div>
+          <div class="row"><label>Opacity</label><input type="range" id="layerOpacity" min="0" max="100" step="1" value="100"><output id="layerOpacityOut">100</output></div>
+          <div class="row"><label>Blend</label>
+            <select id="layerBlend">
+              <option value="source-over">Normal</option>
+              <option value="multiply">Multiply</option>
+              <option value="screen">Screen</option>
+              <option value="overlay">Overlay</option>
+              <option value="darken">Darken</option>
+              <option value="lighten">Lighten</option>
+              <option value="difference">Difference</option>
+              <option value="luminosity">Luminosity</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="sect" id="secDoc">
+        <h3>Document</h3>
+        <div class="body">
+          <div class="grid2">
+            <div><label class="hint">Width</label><input type="number" id="docW" value="1600" min="16" max="8000"></div>
+            <div><label class="hint">Height</label><input type="number" id="docH" value="1000" min="16" max="8000"></div>
+          </div>
+          <label class="chk"><input type="checkbox" id="docLock" checked> Lock aspect ratio</label>
+          <div class="row"><label>Mode</label>
+            <select id="docMode">
+              <option value="scale">Scale content</option>
+              <option value="crop">Crop / extend</option>
+            </select>
+          </div>
+          <button id="docApply">Apply Resolution</button>
+          <div class="grid2">
+            <button id="docRotL">⟲ 90°</button>
+            <button id="docRotR">⟳ 90°</button>
+          </div>
+          <div class="grid2">
+            <button id="docFlipH">⇋ Flip H</button>
+            <button id="docFlipV">⇅ Flip V</button>
+          </div>
+          <div class="row"><button id="docBase" style="flex:1" title="What shows through transparent areas">Base: White</button></div>
+          <div class="row"><label>Export</label>
+            <select id="exportScale">
+              <option value="1">1× (full)</option>
+              <option value="2">2× (upscale)</option>
+              <option value="0.5">0.5×</option>
+              <option value="0.25">0.25×</option>
+            </select>
+          </div>
+          <div class="row"><label>Format</label>
+            <select id="exportFormat">
+              <option value="png">PNG</option>
+              <option value="jpeg">JPEG</option>
+              <option value="webp">WebP</option>
+            </select>
+          </div>
+          <div class="row" id="rowQuality" style="display:none"><label>Quality</label><input type="range" id="exportQuality" min="30" max="100" step="1" value="92"><output id="exportQualityOut">92</output></div>
+          <div class="grid2">
+            <button id="btnExport2" class="on">Export</button>
+            <button id="btnCopy" title="Copy the image to the clipboard">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sect collapsed" id="secKeys">
+        <h3>Shortcuts</h3>
+        <div class="body">
+          <div class="hint">
+            V move · B brush · E eraser · I eyedropper · R rect · O ellipse · L line<br>
+            T text · M box select · C circle select · W wand · H pan<br>
+            Ctrl / Space + drag = pan · Wheel = zoom · Pinch on touch<br>
+            Shift + drag = square / circle / 45° (shape and select tools)<br>
+            Shift + Wheel or [ ] = brush size · Alt + click = eyedropper<br>
+            Arrows nudge the layer (Shift = 10px) · Hold \ = compare<br>
+            Ctrl+Z / Ctrl+Shift+Z undo / redo · Ctrl+J copy to layer<br>
+            Ctrl+A / Ctrl+D / Ctrl+Shift+I select all / none / invert<br>
+            Ctrl+E export · 0 fit · 1 = 100% · Double-click a slider to reset it
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer id="statusbar">
+    <span>ZOOM <b id="stZoom">100%</b></span>
+    <span>DOC <b id="stDoc">1600×1000</b></span>
+    <span>BRUSH <b id="stBrush">18</b></span>
+    <span>CURSOR <b id="stCur">–</b></span>
+    <span>LAYER <b id="stLayer">–</b></span>
+    <span class="zoomctl"><button id="zOut" title="Zoom out">−</button><button id="zFit" title="Fit (0)">Fit</button><button id="z100" title="100% (1)">1:1</button><button id="zIn" title="Zoom in">+</button></span>
+    <span style="margin-left:auto" id="stMsg">Ready</span>
+  </footer>
+</div>
+<div id="modal" class="modal hidden">
+  <div class="card">
+    <h3>New Document</h3>
+    <div class="grid2">
+      <div><label class="hint">Width</label><input type="number" id="newW" value="1600" min="16" max="8000"></div>
+      <div><label class="hint">Height</label><input type="number" id="newH" value="1000" min="16" max="8000"></div>
+    </div>
+    <div class="presetrow">
+      <button data-size="1080x1080">Square</button>
+      <button data-size="1080x1350">Portrait</button>
+      <button data-size="1920x1080">HD</button>
+      <button data-size="1600x1000">Wide</button>
+      <button data-size="2480x3508">A4</button>
+    </div>
+    <div class="row"><label>Background</label>
+      <select id="newBg"><option value="white">White</option><option value="black">Black</option><option value="transparent">Transparent</option></select>
+    </div>
+    <div class="hint warn" id="newWarn" style="display:none">The current document will be replaced. Unexported work is lost.</div>
+    <div class="grid2"><button id="newCancel">Cancel</button><button id="newCreate" class="on">Create</button></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
